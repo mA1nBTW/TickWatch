@@ -18,7 +18,7 @@ android {
         minSdk = 30          // Wear OS 3+
         targetSdk = 35
         versionCode = 100 + buildNumber
-        versionName = "1.1.$buildNumber"
+        versionName = "1.2.$buildNumber"
     }
 
     signingConfigs {

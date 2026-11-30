@@ -31,7 +31,7 @@ jobs:
           ./gradlew testReleaseUnitTest assembleRelease --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk "TickWatch-1.1.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "TickWatch-1.2.${{ github.run_number }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -43,8 +43,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: TickWatch 1.1.${{ github.run_number }}
+          tag_name: v1.2.${{ github.run_number }}
+          name: TickWatch 1.2.${{ github.run_number }}
           body: |
             Download the `.apk` below and install it on your Wear OS watch (see README).
             Built from ${{ github.sha }}.
