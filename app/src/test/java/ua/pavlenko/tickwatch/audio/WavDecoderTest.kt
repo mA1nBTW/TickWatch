@@ -48,7 +48,9 @@ class WavDecoderTest {
         val dir = listOf("src/main/res/raw", "app/src/main/res/raw").map(::File).firstOrNull { it.isDirectory } ?: return
         dir.listFiles { f -> f.name.endsWith(".wav") }!!.forEach { f ->
             val out = WavDecoder.decode(f.readBytes(), 48_000)
-            assertTrue("${f.name}: ${out.size}", out.size in 400..4_000)
+            // Ticks are short clicks; stopwatch signals (mark_*) ring for up to 2 s
+            val range = if (f.name.startsWith("mark_")) 4_800..96_000 else 400..4_000
+            assertTrue("${f.name}: ${out.size}", out.size in range)
         }
     }
 }

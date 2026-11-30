@@ -68,9 +68,6 @@
     <string name="sync_title">Синхронізація із секундами</string>
     <string name="sync_on_sub">Удари збігаються з кроком секундної стрілки</string>
     <string name="sync_off_sub">Вільний хід, ідеально рівно</string>
-    <string name="screen_off_title">Цокати з вимкненим екраном</string>
-    <string name="screen_off_sub_off">Лише з увімкненим екраном</string>
-    <string name="screen_off_sub_on">Також в AOD і з погаслим екраном. Витрачає більше заряду</string>
     <string name="header_battery">Батарея</string>
     <string name="battery_ok">Без обмежень</string>
     <string name="battery_ok_sub">Система не приспить цокання</string>
@@ -83,6 +80,25 @@
     <string name="diag_log">Журнал подій</string>
     <string name="diag_log_sub">Що повідомила система: екран, паузи, помилки</string>
     <string name="diag_empty">Подій поки немає</string>
+
+    <string name="reason_stopwatch">Іде секундомір</string>
+    <string name="stopwatch_title">Секундомір</string>
+    <string name="stopwatch_start">Старт</string>
+    <string name="stopwatch_pause">Пауза</string>
+    <string name="stopwatch_reset">Скинути</string>
+    <string name="stopwatch_paused_at">Пауза на %1$s</string>
+    <string name="stopwatch_hint_ready">Сигнал кожні 15 с, гонг і вібрація щохвилини</string>
+    <string name="stopwatch_hint_running">Цокає й з вимкненим екраном</string>
+    <string name="stopwatch_hint_paused">На паузі</string>
+    <string name="stopwatch_chip_sub">Сигнали кожні 15 с і щохвилини</string>
+    <string name="tile_cd_stopwatch">Запустити секундомір</string>
+    <string name="after_screen_header">Екран згас: %1$s</string>
+    <string name="after_screen_none">мовчати</string>
+    <string name="after_screen_seconds">%1$d с</string>
+    <string name="after_screen_always">завжди</string>
+    <string name="after_screen_hint">Скільки ще цокати після вимкнення екрана, потім звук плавно стихає. «Завжди» витрачає більше заряду.</string>
+    <string name="cd_shorter">Коротше</string>
+    <string name="cd_longer">Довше</string>
 
     <string name="tile_on">УВІМК</string>
     <string name="tile_off">ВИМК</string>

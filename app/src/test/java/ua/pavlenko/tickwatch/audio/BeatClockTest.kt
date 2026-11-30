@@ -260,4 +260,103 @@ class BeatClockTest {
             assertTrue("sync=$sync count ${frames.size}", frames.size in 17..19)
         }
     }
+    /** Signals: start at beat 0, a quarter every 15 s, a minute every 60 s, nothing else. */
+    @Test
+    fun stopwatchMarksAtTheRightBeats() {
+        for (bps in listOf(1, 5, 6, 8)) {
+            assertEquals(StopwatchMark.START, StopwatchMarks.at(0, bps))
+            assertEquals(StopwatchMark.QUARTER, StopwatchMarks.at(15L * bps, bps))
+            assertEquals(StopwatchMark.QUARTER, StopwatchMarks.at(45L * bps, bps))
+            assertEquals(StopwatchMark.MINUTE, StopwatchMarks.at(60L * bps, bps))
+            assertEquals(StopwatchMark.MINUTE, StopwatchMarks.at(600L * bps, bps))
+            assertEquals(null, StopwatchMarks.at(15L * bps + 1, bps))
+            assertEquals(null, StopwatchMarks.at(-15L * bps, bps))
+            val quarters = (1L..3600L * bps).count { StopwatchMarks.at(it, bps) == StopwatchMark.QUARTER }
+            val minutes = (1L..3600L * bps).count { StopwatchMarks.at(it, bps) == StopwatchMark.MINUTE }
+            assertEquals(180, quarters)
+            assertEquals(60, minutes)
+        }
+    }
+
+    /**
+     * Stopwatch started while ticking: the start beat (k = 0) plays at once although it is
+     * already ~100 ms late, never closer than 50 ms to the previous tick; then the beats
+     * glide (max 3 % per beat) onto the stopwatch grid, so every 15 s / 60 s signal is
+     * heard exactly on time.
+     */
+    @Test
+    fun stopwatchStartBeatAtOnceThenExactGrid() {
+        for (bps in listOf(1, 5, 8)) {
+            val sr = 48_000
+            val clock = FrameClock(sr)
+            clock.set(0, 0, 0)                       // frame f is heard at f / sr seconds
+            val sched = BeatScheduler(sr)
+            sched.configure(bps, 0)
+            sched.setOrigin(-1_764_460_800L * ns - 333_000_000L) // wall grid
+            val beats = ArrayList<Triple<Long, Long, Boolean>>()
+            var zero = -1L
+            var w = 0L
+            while (w < 100L * sr) {
+                if (zero < 0 && w >= 7L * sr + 4_800) {
+                    zero = (w - 4_800) * ns / sr   // pressed ~100 ms before this block is written
+                    sched.setOrigin(zero)
+                    sched.restart(sr * 50L / 1000, sr * 400L / 1000, minBeat = 0)
+                }
+                val sw = zero >= 0
+                sched.collect(clock, w, w + 480) { k, off -> beats.add(Triple(k, w + off, sw)) }
+                w += 480
+            }
+            val swBeats = beats.filter { it.third }
+            assertEquals("bps $bps", 0L, swBeats.first().first)
+            val all = beats.map { it.second }
+            for (i in 1 until all.size) assertTrue("bps $bps gap", all[i] - all[i - 1] >= sr * 50L / 1000)
+            for (i in 2 until swBeats.size) {
+                val d = swBeats[i].second - swBeats[i - 1].second
+                assertTrue("bps $bps interval $d", d in (sr / bps * 97 / 100)..(sr / bps * 103 / 100))
+            }
+            var marks = 0
+            for ((k, frame, _) in swBeats) {
+                if (StopwatchMarks.at(k, bps) == StopwatchMark.QUARTER || StopwatchMarks.at(k, bps) == StopwatchMark.MINUTE) {
+                    assertEquals("bps $bps beat $k", clock.frameAt(zero + BeatClock.beatTimeNs(k, bps)), frame)
+                    marks++
+                }
+            }
+            assertEquals("bps $bps marks", 6, marks) // 15, 30 ... 90 s
+        }
+    }
+
+    /** Resume after a pause right after the 15 s signal: it is not repeated, the grid continues. */
+    @Test
+    fun stopwatchResumeDoesNotRepeatBeats() {
+        for (bps in listOf(1, 8)) {
+            val sr = 48_000
+            val clock = FrameClock(sr)
+            clock.set(0, 0, 0)
+            val sched = BeatScheduler(sr)
+            sched.configure(bps, 0)
+            var zero = 0L
+            sched.setOrigin(zero)
+            sched.restart(sr * 50L / 1000, sr * 400L / 1000, minBeat = 0)
+            val played = ArrayList<Long>()
+            var w = 0L
+            while (w * ns / sr < 15_070_000_000L) {
+                sched.collect(clock, w, w + 480) { k, _ -> played.add(k) }
+                w += 480
+            }
+            val pausedNs = w * ns / sr - zero
+            w += 5L * sr // 5 s of pause: nothing scheduled
+            zero = w * ns / sr - pausedNs
+            sched.setOrigin(zero)
+            sched.restart(sr * 50L / 1000, sr * 400L / 1000, BeatClock.firstBeatAtOrAfter(pausedNs, bps))
+            val resumed = ArrayList<Long>()
+            val end = w + 20L * sr
+            while (w < end) {
+                sched.collect(clock, w, w + 480) { k, _ -> resumed.add(k) }
+                w += 480
+            }
+            assertEquals("bps $bps", 1, (played + resumed).count { it == 15L * bps })
+            assertEquals("bps $bps", played.last() + 1, resumed.first())
+            for (i in 1 until resumed.size) assertEquals(resumed[i - 1] + 1, resumed[i])
+        }
+    }
 }

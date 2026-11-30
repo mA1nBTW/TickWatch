@@ -2,15 +2,16 @@
 
 **Make your Wear OS watch tick like a real mechanical watch - with any watch face, including custom ones.**
 
-Samsung's built-in "Ticking sound" setting only works with a few stock watch faces, and modern custom watch faces (Watch Face Format) cannot play sound at all. TickWatch is a small standalone app that adds the ticking itself: real recorded watch movements, played in perfect rhythm whenever the screen is lit (or always, if you prefer).
+Samsung's built-in "Ticking sound" setting only works with a few stock watch faces, and modern custom watch faces (Watch Face Format) cannot play sound at all. TickWatch is a small standalone app that adds the ticking itself: real recorded watch movements, played in perfect rhythm whenever the screen is lit - plus a stopwatch that ticks like one.
 
 - **Real watch sounds.** Beats extracted from recordings of real mechanical movements, cleaned of hum and hiss, with several variants per beat so the movement sounds alive rather than looped. Synthesized sounds are included as well.
 - **Authentic rhythms.** 1 beat/s like a quartz second hand, or 5, 6 and 8 beats/s like real mechanical calibres (18,000 / 21,600 / 28,800 vph).
 - **Sample-accurate timing.** No timers, no "limping" rhythm: beats are written into a continuous audio stream and locked to the system clock.
-- **Ticks when you look.** Plays while the screen is lit, including raise-to-wake. Optionally also with the screen off. Silent in Do Not Disturb, Bedtime, Theater, Mute, and during calls.
+- **Ticks when you look.** Plays while the screen is lit, including raise-to-wake, and fades in softly. Keeps ticking for 0-60 s after the screen goes off and fades out (or always, if you prefer). Silent in Do Not Disturb, Bedtime, Theater, Mute, and during calls.
+- **Ticking stopwatch.** Start it from the tile: it ticks in your rhythm, rings a soft "ding-dong" every 15 seconds and a deeper gong with a short vibration every minute - you can time a round or a plank without looking. Works with the screen off.
 - **Sync with seconds, or free-running.** Beats can land exactly on the second hand step, or run perfectly even on their own.
 - **Battery friendly.** By default the audio output is fully released while the screen is off.
-- **Tile** for one-tap on/off, plus a settings app.
+- **Tile** with ticking on/off and the stopwatch (live time, start/pause, reset), plus a settings app.
 - **No internet permission**, no data collection, works without a phone.
 - Languages: English, Ukrainian, Russian.
 
@@ -60,23 +61,42 @@ Download the new release and install it the same way: it installs over the old v
 1. Open **TickWatch** on the watch and turn the switch on.
 2. Pick a **rhythm** and a **sound**. While ticking is off, every choice plays a short preview; while it is on, changes are heard live.
 3. Set the **volume**. The overall loudness is the watch's **Media** volume (Settings → Sounds and vibration → Volume).
-4. Add the **tile**: swipe left past your last tile → **+ Add tile** → **TickWatch**. The big button toggles ticking, the chip opens the settings.
+4. Add the **tile**: swipe left to your tiles, touch and hold one → scroll to the end → **+** → **TickWatch** (or in the Galaxy Wearable app: **Tiles → Add**). The left button toggles ticking, the right one starts the stopwatch, the chip opens the settings.
+
+### Stopwatch
+
+Start it with the stopwatch button on the tile, or from the app (**Stopwatch** under the main switch).
+
+| Moment | Sound |
+|---|---|
+| Start | Soft "ding-dong" - the first beat plays at once |
+| Every second | Your chosen rhythm and sound, counted from the start (not from the clock) |
+| Every 15 s | Soft "ding-dong", like the quarters of a minute repeater |
+| Every minute | Deeper gong + short vibration, exactly when the gong is heard |
+
+- While it runs, the tile shows the live time with **Pause** and **Reset**; tap the time to open the full screen (minute ring with the four 15-second marks, tenths of a second).
+- You started it on purpose, so it plays with the screen off and in Do Not Disturb, Bedtime, Theater and Mute. A call pauses the sound; the time keeps counting.
+- It works even if ticking itself is off. The signals stay audible at volume 0.
+- Pause and resume continue exactly where it stopped. The tile shows whole seconds, rounded (it is counted by the tile renderer); the full screen is exact.
+- The time survives closing the app. After a watch restart a running stopwatch is reset.
 
 ### Options
 
 - **Sync with seconds** (on by default). Every N-th beat is aligned to the start of a system second - the same moment your watch face moves its second hand. This matters most at 1 beat/s. Speakers add a little latency, so fine-tune it with **Offset** (shown only while sync is on): if the sound comes *before* the hand, move it to plus; if *after*, to minus. Turn sync **off** for a free-running movement: beats are exactly 1/N s apart and are never corrected.
-- **Tick with screen off** (off by default). Keeps ticking in AOD and with the screen off. The app then keeps the CPU awake while ticking, so expect noticeably higher battery drain.
+- **Screen off: 0-60 s / always** (default: silent). How long normal ticking continues after the screen goes off or into AOD; during the last 1.5 s it fades out. Turning the screen back on brings it up again without a restart. While ticking in the dark the app keeps the CPU awake, so "always" costs noticeably more battery.
+- **Fade-in.** Whenever ticking starts (e.g. you raise your wrist), it rises from silence over 0.6 s instead of starting abruptly.
 
 ### When it ticks
 
 | Situation | Ticking |
 |---|---|
 | Screen lit (raise to wake, tap, button) | Ticks |
-| Screen off / always-on display (AOD) | Silent, no battery use. Ticks if **Tick with screen off** is on |
+| Screen off / always-on display (AOD) | Silent, no battery use. Or ticks for the chosen **Screen off** time, then fades out |
 | Do Not Disturb, Bedtime | Silent |
 | Sound mode **Mute** | Silent |
 | Sound mode **Vibrate** | **Ticks** (ticking is not a notification) |
-| Call or incoming call | Silent |
+| Call or incoming call | Silent (the stopwatch keeps counting) |
+| Stopwatch running | Ticks and signals regardless of the screen and silent modes |
 | Bluetooth headphones connected | Ticks from the watch speaker, not in the headphones |
 | Music playing | Music is not paused (no audio focus is taken) |
 | Watch restarted | Off - turn it on again from the tile (no autostart by design) |
@@ -105,8 +125,9 @@ For developers: Logcat tags `TickEngine`, `TickService`, `SilenceMonitor`.
 
 ```
  Tile ──► ToggleActivity ─┐
-                          ├──► TickController ──► TickService (foreground service)
- App (MainActivity) ──────┘                        │  ScreenMonitor: display state + screen broadcasts
+ App (MainActivity,       ├──► TickController ──► TickService (foreground service)
+      StopwatchActivity) ─┘          │             │  ScreenMonitor: display state + screen broadcasts
+                            StopwatchStore         │  after-screen-off timer, wake lock, vibration
                                                    │  SilenceMonitor: DND, Mute, Theater, Bedtime, calls
                                                    ▼
                                               TickEngine (audio thread)
@@ -120,26 +141,30 @@ For developers: Logcat tags `TickEngine`, `TickService`, `SilenceMonitor`.
 1. **No timers.** "Play a sound once per second" jitters by 5-30 ms: Android wakes threads imprecisely and starting a sound has variable latency. At 8 beats/s this is clearly audible.
 2. **One continuous audio stream.** `TickEngine` feeds `AudioTrack` an uninterrupted 48 kHz PCM stream and writes each beat into it with **sample accuracy** (~0.02 ms). The rhythm is driven by the audio hardware clock, not by the thread scheduler.
 3. **Locked to real time, smoothly.** With sync on, `AudioTrack.getTimestamp()` tells when each frame is actually heard and `FrameClock` maps "beat time" to "frame index". Right after start the output latency is still unknown, so the first precise timestamp moves the target grid by tens of ms. `BeatScheduler` never jumps there: each beat may move at most 3 % of an interval relative to the previous one (3.75 ms at 8 beats/s), so corrections glide in over a few beats and two beats can never collide.
-4. **Beats numbered from the Unix epoch** (`BeatClock`), so every N-th beat lands exactly on a second boundary - in step with the second hand, not with the moment you turned the screen on.
-5. **Real screen detection.** A button press makes the watch "interactive" and sends `ACTION_SCREEN_ON`, but raise-to-wake may only light the display. `ScreenMonitor` therefore also follows the physical display state (`STATE_ON` vs. `STATE_DOZE` for AOD).
-6. **Battery.** By default audio runs only while the screen is lit; when it turns off, the `AudioTrack` is released (speaker amplifier off) and the service sleeps until the next display change. With **Tick with screen off**, a partial wake lock is held only while actually ticking in the dark.
+4. **Beats numbered from an origin** (`BeatClock`). For normal ticking it is the Unix epoch, so every N-th beat lands exactly on a second boundary - in step with the second hand, not with the moment you turned the screen on. For the stopwatch it is the moment of **Start**: the start beat plays at once (the audio path needs ~0.2 s), the next beats glide onto the stopwatch grid within seconds, and every 15 s / 60 s signal is then exact to the sample. After a pause, beats already heard are never repeated.
+5. **Clean starts.** Sound begins immediately on an estimated output latency instead of waiting for the first `AudioTimestamp`; the measurement that follows is glided in. Every start fades in, the end of the after-screen-off time fades out (an envelope applied per beat). The minute vibration is posted for the exact moment the gong leaves the speaker (`AudioTimestamp` and `Handler.postAtTime` share the monotonic clock).
+6. **Real screen detection.** A button press makes the watch "interactive" and sends `ACTION_SCREEN_ON`, but raise-to-wake may only light the display. `ScreenMonitor` therefore also follows the physical display state (`STATE_ON` vs. `STATE_DOZE` for AOD).
+7. **Battery.** By default audio runs only while the screen is lit; when it turns off, the `AudioTrack` is released (speaker amplifier off) and the service sleeps until the next display change. A partial wake lock is held only while actually making sound in the dark (after-screen-off time, stopwatch).
 
 | File | Purpose |
 |---|---|
-| `audio/BeatClock.kt` | Timing math: `BeatClock`, `FrameClock`, `BeatScheduler`, `BeatVariation` (unit-tested) |
-| `audio/TickEngine.kt` | Audio thread, beat mixing, volume |
+| `audio/BeatClock.kt` | Timing math: `BeatClock`, `FrameClock`, `BeatScheduler`, `StopwatchMarks`, `BeatVariation` (unit-tested) |
+| `audio/TickEngine.kt` | Audio thread, beat mixing, fades, stopwatch signals |
+| `data/Stopwatch.kt` | Stopwatch state (unit-tested) and its storage |
 | `audio/WavDecoder.kt`, `SoundBank.kt` | Loading WAV beats from `res/raw`, cache |
 | `audio/TickPreview.kt` | Preview in the settings |
 | `service/TickService.kt` | Foreground service: decides when to play |
 | `service/ScreenMonitor.kt` | Is the screen really lit |
 | `service/SilenceMonitor.kt` | Silent modes and calls |
 | `service/TickStatus.kt` | Current state + diagnostics event log |
-| `tile/TickTileService.kt` | Tile |
+| `tile/TickTileService.kt` | Tile, with the live stopwatch time |
 | `ui/MainActivity.kt` | Settings screen (Compose for Wear OS) |
+| `ui/StopwatchActivity.kt` | Full-screen stopwatch |
 | `tools/extract_ticks.py` | Extracts clean beats from a recording of a real watch |
 | `tools/gen_sounds.py` | Synthesizes the "Synth" sounds |
+| `tools/gen_marks.js` | Synthesizes the stopwatch signals (struck-gong model) |
 
-Unit tests cover rhythm accuracy, no lost or duplicated beats, robustness to clock jumps and audio-clock drift, variant distribution and the WAV decoder.
+Unit tests cover rhythm accuracy, no lost or duplicated beats, smooth start-up corrections, robustness to clock jumps and audio-clock drift, the stopwatch (start beat, exact 15 s / 60 s signals, pause and resume) and the WAV decoder.
 
 ---
 
@@ -179,5 +204,6 @@ Manual files work too: any WAV (8/16/24/32-bit or float, mono or stereo, any sam
 - **Vintage** - derived from "Mechanical clock ticking for one minute" by *spinopel* ([Pixabay](https://pixabay.com/), Pixabay Content License).
 - **Automatic**, **Steel** - derived from recordings of real automatic watches supplied to the project. If you are the author of one of these recordings and want it credited differently or removed, please open an issue.
 - **Synth** sounds - synthesized by `tools/gen_sounds.py`.
+- **Stopwatch signals** - synthesized by `tools/gen_marks.js`.
 
 Watch brand names are trademarks of their owners; this project is not affiliated with any watch manufacturer.

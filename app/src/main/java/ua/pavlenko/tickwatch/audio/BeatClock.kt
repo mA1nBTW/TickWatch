@@ -102,9 +102,10 @@ fun interface BeatSink {
  * Two modes:
  *  - free-running (sync off): beats are exactly sampleRate / bps frames apart, forever.
  *    The rhythm is perfectly even and never corrected.
- *  - synced to seconds (sync on): every bps-th beat lands on the start of a wall-clock
- *    second. The target position of each beat comes from the FrameClock mapping, but the
- *    beat is never moved by more than [MAX_STEP_PERCENT] % of a beat interval relative to
+ *  - synced (sync on): beat k is due at [origin] + k / bps seconds on the FrameClock time
+ *    axis. For normal ticking the origin is the Unix epoch, so every bps-th beat lands on
+ *    the start of a wall-clock second; for the stopwatch it is the moment of "Start".
+ *    A beat is never moved by more than [MAX_STEP_PERCENT] % of an interval relative to
  *    the previous beat. Any correction of the mapping (the first precise AudioTimestamp
  *    after start, fallback -> timestamp switch, NTP time change, offset slider) is pulled
  *    in smoothly over a few beats, so two beats can never collide and the tempo never
@@ -114,13 +115,21 @@ class BeatScheduler(private val sampleRate: Int) {
     private var bps = 1
     private var offsetNs = 0L
     private var sync = true
+    /** Time of beat 0 on the FrameClock time axis, ns. */
+    private var originNs = 0L
 
-    /** Number of the next beat (drives tick/tock parity and sample variants). */
+    /** Number of the next beat (drives tick/tock parity, sample variants, stopwatch marks). */
     private var nextBeat = UNSET
     /** Frame where the previous beat was placed; UNSET before the first beat. */
     private var lastFrame = UNSET
-    /** lastFrame belongs to the current rhythm, so the next beat follows it at one interval. */
+    /** lastFrame belongs to the current grid, so the next beat follows it at one interval. */
     private var anchored = false
+    /** For the first beat after a restart: minimal distance to the previous beat. */
+    private var restartGap = 0L
+    /** For the first beat after a restart: how late (frames) it may still be played. */
+    private var restartLate = 0L
+    /** For the first beat after a restart: the smallest allowed beat number. */
+    private var restartMinBeat = Long.MIN_VALUE
 
     private val interval get() = (sampleRate / bps).toLong()
     private val maxStep get() = interval * MAX_STEP_PERCENT / 100
@@ -140,9 +149,30 @@ class BeatScheduler(private val sampleRate: Int) {
         }
     }
 
+    /**
+     * Moves beat 0 to [originNs]. Small changes (clock measurement noise) are absorbed
+     * smoothly; to jump to a new grid (stopwatch start, resume, reset) call [restart].
+     */
+    fun setOrigin(originNs: Long) {
+        this.originNs = originNs
+    }
+
     fun reset() {
+        restart(gapFrames = interval / 2, lateFrames = 0)
+    }
+
+    /**
+     * Starts a new grid. The first beat is the earliest one not older than [lateFrames]
+     * and not below [minBeat]; if it is already due, it is played at once (the stopwatch
+     * "Start" beat). It comes at least [gapFrames] after the previous beat. The following
+     * beats glide onto the exact grid.
+     */
+    fun restart(gapFrames: Long, lateFrames: Long, minBeat: Long = Long.MIN_VALUE) {
         nextBeat = UNSET
         anchored = false
+        restartGap = gapFrames
+        restartLate = lateFrames
+        restartMinBeat = minBeat
     }
 
     /** In sync mode a valid [clock] is required; in free-running mode it is not used. */
@@ -151,8 +181,8 @@ class BeatScheduler(private val sampleRate: Int) {
         while (guard++ < MAX_ITERATIONS) {
             val frame = if (anchored) nextAnchoredFrame(clock) else firstFrame(clock, chunkStart)
             if (frame >= chunkEnd) return
-            // A beat computed for a moment already written (can only happen right after a
-            // correction) is played at once rather than lost.
+            // A beat computed for a moment already written (right after a correction or a
+            // stopwatch start) is played at once rather than lost.
             val at = maxOf(frame, chunkStart)
             sink.onBeat(nextBeat, (at - chunkStart).toInt())
             lastFrame = at
@@ -161,15 +191,20 @@ class BeatScheduler(private val sampleRate: Int) {
         }
     }
 
-    /** The first beat after start or a rhythm change. */
+    /** The first beat after start or a restart. */
     private fun firstFrame(clock: FrameClock, chunkStart: Long): Long {
-        val earliest = if (lastFrame == UNSET) chunkStart else maxOf(chunkStart, lastFrame + interval / 2)
+        val notBefore = if (lastFrame == UNSET) Long.MIN_VALUE else lastFrame + restartGap
         if (!sync) {
             if (nextBeat == UNSET) nextBeat = 0
-            return earliest
+            return maxOf(chunkStart, notBefore)
         }
-        if (nextBeat == UNSET) nextBeat = beatNearOrAfter(clock, earliest)
-        return target(clock, nextBeat)
+        if (nextBeat == UNSET) {
+            // A late-allowed restart picks the due beat even if the previous tick was just
+            // played (it is then moved to notBefore); a normal restart picks a beat after it.
+            val from = if (restartLate > 0) chunkStart - restartLate else maxOf(chunkStart, notBefore)
+            nextBeat = maxOf(beatNearOrAfter(clock, from), restartMinBeat)
+        }
+        return maxOf(target(clock, nextBeat), notBefore)
     }
 
     private fun nextAnchoredFrame(clock: FrameClock): Long {
@@ -187,17 +222,31 @@ class BeatScheduler(private val sampleRate: Int) {
 
     /** Frame at which beat k should ideally be heard. */
     private fun target(clock: FrameClock, k: Long): Long =
-        clock.frameAt(BeatClock.beatTimeNs(k, bps) + offsetNs)
+        clock.frameAt(originNs + BeatClock.beatTimeNs(k, bps) + offsetNs)
 
     /** First beat whose ideal frame is at or after [frame]. */
     private fun beatNearOrAfter(clock: FrameClock, frame: Long): Long =
-        BeatClock.firstBeatAtOrAfter(clock.wallAt(frame) - offsetNs, bps)
+        BeatClock.firstBeatAtOrAfter(clock.wallAt(frame) - originNs - offsetNs, bps)
 
     private companion object {
         const val UNSET = Long.MIN_VALUE
         const val MAX_ITERATIONS = 64
         /** Max correction per beat: 3 % of an interval (3.75 ms at 8 beats/s). Inaudible. */
         const val MAX_STEP_PERCENT = 3L
+    }
+}
+
+/** Stopwatch signals, by beat number counted from the stopwatch start. */
+enum class StopwatchMark { START, QUARTER, MINUTE }
+
+object StopwatchMarks {
+    /** Which signal (if any) accompanies beat [k] at [bps] beats per second. */
+    fun at(k: Long, bps: Int): StopwatchMark? {
+        if (k < 0) return null
+        if (k == 0L) return StopwatchMark.START
+        val perQuarter = 15L * bps
+        if (k % perQuarter != 0L) return null
+        return if (k % (4 * perQuarter) == 0L) StopwatchMark.MINUTE else StopwatchMark.QUARTER
     }
 }
 

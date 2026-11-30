@@ -47,6 +47,9 @@ class SilenceMonitor(private val context: Context, private val onChange: () -> U
         return null
     }
 
+    /** A call or an incoming call: the only thing that silences a running stopwatch. */
+    fun inCall(): Boolean = am != null && am.mode != AudioManager.MODE_NORMAL
+
     fun register() {
         if (registered) return
         registered = true

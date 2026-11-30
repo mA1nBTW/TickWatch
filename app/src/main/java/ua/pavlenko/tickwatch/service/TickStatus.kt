@@ -14,6 +14,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 enum class TickReason(@StringRes val text: Int, val isPause: Boolean) {
     OFF(R.string.reason_off, false),
     PLAYING(R.string.reason_playing, false),
+    STOPWATCH(R.string.reason_stopwatch, false),
     SCREEN_OFF(R.string.reason_screen_off, false),
     DND(R.string.reason_dnd, true),
     MUTE(R.string.reason_mute, true),

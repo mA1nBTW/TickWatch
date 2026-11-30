@@ -74,9 +74,6 @@
     <string name="sync_title">Sync with seconds</string>
     <string name="sync_on_sub">Beats land on the second hand step</string>
     <string name="sync_off_sub">Free-running, perfectly even</string>
-    <string name="screen_off_title">Tick with screen off</string>
-    <string name="screen_off_sub_off">Only while the screen is lit</string>
-    <string name="screen_off_sub_on">Also in AOD and with screen off. Uses more battery</string>
     <string name="header_battery">Battery</string>
     <string name="battery_ok">No restrictions</string>
     <string name="battery_ok_sub">The system won\'t put ticking to sleep</string>
@@ -89,6 +86,26 @@
     <string name="diag_log">Event log</string>
     <string name="diag_log_sub">What the system reported: screen, pauses, errors</string>
     <string name="diag_empty">No events yet</string>
+
+    <!-- Stopwatch and after-screen-off -->
+    <string name="reason_stopwatch">Stopwatch running</string>
+    <string name="stopwatch_title">Stopwatch</string>
+    <string name="stopwatch_start">Start</string>
+    <string name="stopwatch_pause">Pause</string>
+    <string name="stopwatch_reset">Reset</string>
+    <string name="stopwatch_paused_at">Paused at %1$s</string>
+    <string name="stopwatch_hint_ready">Signal every 15 s, gong and vibration every minute</string>
+    <string name="stopwatch_hint_running">Keeps ticking with the screen off</string>
+    <string name="stopwatch_hint_paused">Paused</string>
+    <string name="stopwatch_chip_sub">Signals every 15 s and every minute</string>
+    <string name="tile_cd_stopwatch">Start stopwatch</string>
+    <string name="after_screen_header">Screen off: %1$s</string>
+    <string name="after_screen_none">silent</string>
+    <string name="after_screen_seconds">%1$d s</string>
+    <string name="after_screen_always">always</string>
+    <string name="after_screen_hint">How long ticking continues after the screen goes off, then it fades out. \"Always\" uses more battery.</string>
+    <string name="cd_shorter">Shorter</string>
+    <string name="cd_longer">Longer</string>
 
     <!-- Tile -->
     <string name="tile_on">ON</string>

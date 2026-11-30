@@ -81,9 +81,22 @@ data class TickConfig(
     val offsetMs: Int,
     /** Every bps-th beat lands on the start of a second. Off = free-running, perfectly even. */
     val syncToSeconds: Boolean,
+    /**
+     * elapsedRealtime (ns) of 00:00 of a running stopwatch, or null. While set, beats are
+     * counted from the stopwatch start (always synced) and the stopwatch signals play.
+     */
+    val stopwatchZeroNs: Long? = null,
+    /** Stopwatch reading at its last start/resume: beats before it were already played. */
+    val stopwatchFromNs: Long = 0L,
 ) {
     /** Quadratic curve: the slider feels even to the ear. */
     val gain: Float get() = (volume / 100f).let { it * it }
+
+    /**
+     * Stopwatch signals must never be missed: they follow the volume more gently and
+     * stay audible even at volume 0 (the stopwatch was started on purpose).
+     */
+    val markGain: Float get() = (volume / 100f * 0.8f).coerceIn(0.3f, 0.8f)
 }
 
 /** SharedPreferences wrapper. All instances share one file. */
@@ -117,10 +130,18 @@ class TickSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SYNC, true)
         set(v) = prefs.edit().putBoolean(KEY_SYNC, v).apply()
 
-    /** Keep ticking while the screen is off / in AOD. Costs battery, off by default. */
-    var tickWhenScreenOff: Boolean
-        get() = prefs.getBoolean(KEY_SCREEN_OFF, false)
-        set(v) = prefs.edit().putBoolean(KEY_SCREEN_OFF, v).apply()
+    /**
+     * How long ticking continues after the screen goes off (or into AOD), seconds:
+     * 0..[MAX_AFTER_SCREEN_S], or [ALWAYS]. Migrates the old on/off switch ("always").
+     */
+    var afterScreenOffS: Int
+        get() = when {
+            prefs.contains(KEY_AFTER_SCREEN) -> prefs.getInt(KEY_AFTER_SCREEN, 0)
+                .let { if (it == ALWAYS) ALWAYS else it.coerceIn(0, MAX_AFTER_SCREEN_S) }
+            prefs.getBoolean(KEY_SCREEN_OFF_LEGACY, false) -> ALWAYS
+            else -> 0
+        }
+        set(v) = prefs.edit().putInt(KEY_AFTER_SCREEN, v).remove(KEY_SCREEN_OFF_LEGACY).apply()
 
     fun config(): TickConfig = TickConfig(rhythm, sound, volume, offsetMs, syncToSeconds)
 
@@ -132,7 +153,12 @@ class TickSettings(context: Context) {
         const val KEY_VOLUME = "volume"
         const val KEY_OFFSET = "offset_ms"
         const val KEY_SYNC = "sync_seconds"
-        const val KEY_SCREEN_OFF = "tick_screen_off"
+        const val KEY_AFTER_SCREEN = "after_screen_off_s"
+        /** 1.1.4 had an on/off switch "tick with screen off"; read once for migration. */
+        const val KEY_SCREEN_OFF_LEGACY = "tick_screen_off"
+        const val ALWAYS = -1
+        const val MAX_AFTER_SCREEN_S = 60
+        const val AFTER_SCREEN_STEP_S = 5
         const val DEFAULT_VOLUME = 50
         const val MAX_OFFSET_MS = 150
     }

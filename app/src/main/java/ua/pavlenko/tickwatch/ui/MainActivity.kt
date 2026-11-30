@@ -18,8 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,7 +27,6 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.Colors
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.InlineSlider
 import androidx.wear.compose.material.InlineSliderDefaults
@@ -54,15 +53,6 @@ import ua.pavlenko.tickwatch.service.TickReason
 import ua.pavlenko.tickwatch.service.TickState
 import ua.pavlenko.tickwatch.service.TickStatus
 import kotlin.math.roundToInt
-
-private val Gold = Color(0xFFE8C36A)
-private val TickColors = Colors(
-    primary = Gold,
-    primaryVariant = Color(0xFFB8963F),
-    secondary = Gold,
-    onPrimary = Color(0xFF1A1A1A),
-    onSecondary = Color(0xFF1A1A1A),
-)
 
 class MainActivity : ComponentActivity() {
 
@@ -168,22 +158,25 @@ private fun SettingsScreen(
     val context = LocalContext.current
     var config by remember { mutableStateOf(settings.config()) }
     var showLog by remember { mutableStateOf(false) }
-    var screenOff by remember { mutableStateOf(settings.tickWhenScreenOff) }
+    var afterScreen by remember { mutableStateOf(settings.afterScreenOffS) }
 
     // Optimistic switch value while the service is starting/stopping
     var pendingOn by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(state) { pendingOn = null }
-    val isOn = pendingOn ?: state.serviceRunning
+    // The service may also run for the stopwatch alone, so ticking is on only if enabled
+    val isOn = pendingOn ?: (state.serviceRunning && settings.enabled)
 
     // If ticking is already audible, changes are heard live; otherwise play a short preview
     fun preview(c: TickConfig) {
-        if (!(isOn && state.reason == TickReason.PLAYING)) TickPreview.play(context, c)
+        val audible = state.reason == TickReason.PLAYING || state.reason == TickReason.STOPWATCH
+        if (!(state.serviceRunning && audible)) TickPreview.play(context, c)
     }
 
     val statusText = when {
         !isOn -> stringResource(R.string.status_tap_to_enable)
         !state.serviceRunning -> stringResource(R.string.status_starting)
-        state.reason == TickReason.PLAYING || state.reason == TickReason.SCREEN_OFF ->
+        state.reason == TickReason.PLAYING || state.reason == TickReason.SCREEN_OFF ||
+            state.reason == TickReason.STOPWATCH ->
             stringResource(R.string.status_ticking, stringResource(config.rhythm.title), stringResource(config.sound.title))
         else -> stringResource(state.reason.text)
     }
@@ -211,6 +204,16 @@ private fun SettingsScreen(
                     label = { Text(stringResource(if (isOn) R.string.switch_on else R.string.switch_off)) },
                     secondaryLabel = { Text(statusText, maxLines = 2) },
                     toggleControl = { Switch(checked = isOn) },
+                )
+            }
+            item {
+                Chip(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { context.startActivity(Intent(context, StopwatchActivity::class.java)) },
+                    label = { Text(stringResource(R.string.stopwatch_title)) },
+                    secondaryLabel = { Text(stringResource(R.string.stopwatch_chip_sub), maxLines = 2) },
+                    icon = { Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null) },
+                    colors = ChipDefaults.secondaryChipColors(),
                 )
             }
 
@@ -284,21 +287,25 @@ private fun SettingsScreen(
                     toggleControl = { Switch(checked = config.syncToSeconds) },
                 )
             }
+
+            item { ListHeader { Text(stringResource(R.string.after_screen_header, afterScreenLabel(afterScreen))) } }
             item {
-                ToggleChip(
+                InlineSlider(
                     modifier = Modifier.fillMaxWidth(),
-                    checked = screenOff,
-                    onCheckedChange = { v ->
-                        settings.tickWhenScreenOff = v
-                        screenOff = v
+                    value = afterScreenToPosition(afterScreen).toFloat(),
+                    onValueChange = { v ->
+                        val secs = afterScreenFromPosition(v.roundToInt())
+                        settings.afterScreenOffS = secs
+                        afterScreen = secs
                     },
-                    label = { Text(stringResource(R.string.screen_off_title)) },
-                    secondaryLabel = {
-                        Text(stringResource(if (screenOff) R.string.screen_off_sub_on else R.string.screen_off_sub_off), maxLines = 3)
-                    },
-                    toggleControl = { Switch(checked = screenOff) },
+                    steps = AFTER_SCREEN_POSITIONS - 2,
+                    valueRange = 0f..(AFTER_SCREEN_POSITIONS - 1).toFloat(),
+                    segmented = false,
+                    decreaseIcon = { Icon(InlineSliderDefaults.Decrease, contentDescription = stringResource(R.string.cd_shorter)) },
+                    increaseIcon = { Icon(InlineSliderDefaults.Increase, contentDescription = stringResource(R.string.cd_longer)) },
                 )
             }
+            item { Hint(stringResource(R.string.after_screen_hint)) }
 
             // The offset only matters when beats are aligned with the second hand
             if (config.syncToSeconds) {
@@ -386,3 +393,19 @@ private fun LogLine(text: String) {
 }
 
 private fun signed(v: Int): String = if (v > 0) "+$v" else "$v"
+
+/** Slider positions: 0, 5, 10 ... 60 s, then "always". */
+private const val AFTER_SCREEN_POSITIONS = TickSettings.MAX_AFTER_SCREEN_S / TickSettings.AFTER_SCREEN_STEP_S + 2
+
+private fun afterScreenToPosition(secs: Int): Int =
+    if (secs == TickSettings.ALWAYS) AFTER_SCREEN_POSITIONS - 1 else secs / TickSettings.AFTER_SCREEN_STEP_S
+
+private fun afterScreenFromPosition(pos: Int): Int =
+    if (pos >= AFTER_SCREEN_POSITIONS - 1) TickSettings.ALWAYS else pos.coerceAtLeast(0) * TickSettings.AFTER_SCREEN_STEP_S
+
+@Composable
+private fun afterScreenLabel(secs: Int): String = when (secs) {
+    TickSettings.ALWAYS -> stringResource(R.string.after_screen_always)
+    0 -> stringResource(R.string.after_screen_none)
+    else -> stringResource(R.string.after_screen_seconds, secs)
+}
