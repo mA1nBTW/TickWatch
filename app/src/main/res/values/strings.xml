@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Тиканье</string>
+    <string name="tile_label">Тиканье</string>
+
+    <string name="channel_name">Тиканье</string>
+    <string name="channel_description">Постоянное уведомление, пока тиканье включено</string>
+    <string name="notification_title">Тиканье включено</string>
+    <string name="notification_text">Тикает, когда экран включён</string>
+    <string name="action_turn_off">Выключить</string>
+
+    <string name="toast_on">Тиканье включено</string>
+    <string name="toast_off">Тиканье выключено</string>
+    <string name="toast_failed">Не удалось включить тиканье</string>
+
+    <string name="battery_already_ok">Ограничений уже нет</string>
+    <string name="battery_use_adb">Эти часы не дают открыть настройку. Используй команду adb из инструкции</string>
+</resources>

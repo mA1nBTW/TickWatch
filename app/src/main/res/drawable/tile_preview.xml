@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Превью плитки в списке плиток: подпись, золотая кнопка, чип "Настройки" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path android:fillColor="#FF000000" android:pathData="M96,0A96,96 0,1 0,192 96,96 96,0 0,0 96,0Z" />
+    <path android:fillColor="#FFE8C36A" android:pathData="M70,38h52v6h-52Z" />
+    <path android:fillColor="#FF8A8A8A" android:pathData="M78,52h36v4h-36Z" />
+    <path android:fillColor="#FFE8C36A" android:pathData="M96,66A30,30 0,1 0,126 96,30 30,0 0,0 96,66Z" />
+    <path android:fillColor="#FF1A1A1A" android:pathData="M80,93h32v6h-32Z" />
+    <path android:fillColor="#FF303030" android:pathData="M66,140h60a10,10 0,0 1,0 20h-60a10,10 0,0 1,0 -20Z" />
+    <path android:fillColor="#FFD0D0D0" android:pathData="M76,148h40v4h-40Z" />
+</vector>
