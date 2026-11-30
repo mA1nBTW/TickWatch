@@ -8,8 +8,8 @@ import android.util.Log
 import ua.pavlenko.tickwatch.data.TickConfig
 
 /**
- * Короткое прослушивание звука в настройках, когда само тиканье выключено.
- * 1 удар/с - "тик ... так" (1.2 с), механика - одна секунда хода.
+ * Short sound preview in the settings while ticking itself is off.
+ * 1 beat/s - "tick ... tock" (1.2 s), mechanical - one second of movement.
  */
 object TickPreview {
     private const val TAG = "TickPreview"

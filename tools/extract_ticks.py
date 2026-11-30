@@ -1,19 +1,19 @@
 """
-Нарезка ударов из записи настоящих часов для TickWatch.
+Extracts beats from a recording of a real watch for TickWatch.
 
-Что делает:
-  1. Находит все удары и определяет ритм (ударов в секунду).
-  2. Убирает фон: ФВЧ (гул, низкий шум) + автоматические режекторные фильтры
-     на тональный писк (ищет пики в спектре пауз между ударами).
-  3. Делит удары на "тик" и "так" (чётные/нечётные) и для каждой группы выбирает
-     N самых типичных (максимальная корреляция со средним ударом группы).
-     Несколько вариантов нужны, чтобы ход звучал живо, а не как один и тот же семпл.
-  4. Обрезает тишину до/после удара с плавными краями, выравнивает громкость.
-  5. Опционально делает "глухую" версию (мягкий срез верхов).
+What it does:
+  1. Finds all beats and detects the rhythm (beats per second).
+  2. Removes the background: high-pass (hum, low rumble) + automatic notch filters
+     for tonal whine (peaks in the spectrum of the gaps between beats) + Wiener denoising.
+  3. Splits beats into "tick" and "tock" (even/odd) and for each group picks
+     the N most typical ones (highest correlation with the group's average beat).
+     Several variants make the movement sound alive instead of one repeated sample.
+  4. Trims silence before/after the beat with smooth edges and matches loudness.
+  5. Optionally makes a "soft" version (gentle high cut).
 
-Запуск:
-  python3 extract_ticks.py <запись.wav|mp3> <имя> <res_raw_dir> [--variants 3] [--muffled имя2] [--preview dir]
-Для mp3 нужен ffmpeg в PATH.
+Usage:
+  python3 extract_ticks.py <recording.wav|mp3> <name> <res_raw_dir> [--variants 3] [--muffled name2] [--preview dir] [--average]
+mp3 input needs ffmpeg in PATH. Use --average for noisy recordings (100+ beats).
 """
 import argparse
 import os
@@ -25,7 +25,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, find_peaks, iirnotch, sosfilt, filtfilt, sosfiltfilt
 
 SR = 48000
-TARGET_RMS = 0.12   # как у синтезированных звуков (gen_sounds.py)
+TARGET_RMS = 0.12   # same as the synthesized sounds (gen_sounds.py)
 PEAK_LIMIT = 0.89
 
 
@@ -54,7 +54,7 @@ def detect_beats(x):
 
 
 def tonal_notches(x, pk, interval):
-    """Ищет тональные помехи в паузах между ударами."""
+    """Finds tonal interference in the gaps between beats."""
     n = 4096
     gaps = []
     for p in pk[2:-2]:
@@ -64,7 +64,7 @@ def tonal_notches(x, pk, interval):
     spec = np.mean([np.abs(np.fft.rfft(g * np.hanning(len(g)), n)) for g in gaps], axis=0)
     f = np.fft.rfftfreq(n, 1 / SR)
     db = 20 * np.log10(spec + 1e-12)
-    # локальная медиана как "фон" спектра
+    # local median as the spectrum "floor"
     k = 41
     pad = np.pad(db, k // 2, mode="edge")
     med = np.array([np.median(pad[i:i + k]) for i in range(len(db))])
@@ -82,9 +82,9 @@ def clean(x, notches):
 
 def denoise(y, pk, interval):
     """
-    Спектральное шумоподавление (фильтр Винера). Профиль шума берётся из пауз между
-    ударами, поэтому подавляется именно фон этой записи (шипение, писк), а щелчок,
-    который намного громче фона, проходит почти без изменений.
+    Spectral noise reduction (Wiener filter). The noise profile is taken from the gaps
+    between beats, so exactly this recording's background (hiss, whine) is removed, while
+    the click, much louder than the background, passes almost unchanged.
     """
     from scipy.signal import stft, istft
     nper, hop = 512, 128
@@ -92,12 +92,12 @@ def denoise(y, pk, interval):
     P = np.abs(Z) ** 2
     frame_times = t
     beat_times = pk / SR
-    # кадры, далёкие от ударов = чистый шум
+    # frames far from beats = pure noise
     d = np.min(np.abs(frame_times[:, None] - beat_times[None, :]), axis=1)
     noise_frames = d > 0.35 * interval
     Pn = np.median(P[:, noise_frames], axis=1, keepdims=True) * 1.4
     G = np.maximum(1.0 - 2.0 * Pn / (P + 1e-20), 0.03)
-    # сглаживание усиления по частоте, чтобы не было "музыкального шума"
+    # smooth the gain across frequency to avoid "musical noise"
     k = np.ones(5) / 5
     G = np.apply_along_axis(lambda g: np.convolve(g, k, "same"), 0, G)
     _, out = istft(Z * G, SR, nperseg=nper, noverlap=nper - hop)
@@ -105,7 +105,7 @@ def denoise(y, pk, interval):
 
 
 def cut(y, p, interval):
-    """Вырезает удар: от начала (с учётом предщелчка) до затухания."""
+    """Cuts out a beat: from its start (including the pre-click) to its decay."""
     pre = int(min(0.015, interval * 0.3) * SR)
     post = int(min(0.045, interval * 0.6) * SR)
     seg = y[max(0, p - pre):p + post].copy()
@@ -114,7 +114,7 @@ def cut(y, p, interval):
     thr = max(env.max() * 0.06, noise * 3)
     above = np.where(env > thr)[0]
     start = max(0, above[0] - int(0.0008 * SR))
-    # конец: последнее место, где огибающая выше -40 дБ от пика (дальше только остаток фона)
+    # end: the last point where the envelope is above -40 dB from the peak (only residual noise after it)
     tail = np.where(env > env.max() * 0.01)[0]
     end = tail[-1] + int(0.003 * SR)
     seg = seg[start:min(end, len(seg))]
@@ -126,10 +126,10 @@ def cut(y, p, interval):
 
 
 def pick_typical(segs, count):
-    """Выбирает count ударов, наиболее похожих на "средний" удар группы."""
+    """Picks the count beats most similar to the group's "average" beat."""
     L = max(len(s) for s in segs)
     M = np.array([np.pad(s / (np.abs(s).max() + 1e-12), (0, L - len(s))) for s in segs])
-    # выравнивание по пику огибающей
+    # align by envelope peak
     ref = np.median(M, axis=0)
     scores = []
     for m in M:
@@ -137,6 +137,106 @@ def pick_typical(segs, count):
         scores.append(c.max() / (np.linalg.norm(m) * np.linalg.norm(ref) + 1e-12))
     order = np.argsort(scores)[::-1]
     return [segs[i] for i in order[:count]], [scores[i] for i in order[:count]]
+
+
+def _shift(sig, frac):
+    """Shifts a signal by a fractional number of samples (via spectral phase)."""
+    n = len(sig)
+    f = np.fft.rfftfreq(n)
+    return np.fft.irfft(np.fft.rfft(sig) * np.exp(-2j * np.pi * f * frac), n)
+
+
+def coherent_average(y, beats, interval, count, iterations=3):
+    """
+    Coherent averaging (like a timegrapher): the movement's beats are almost identical,
+    while noise and hum are random relative to them. Beats are aligned to a fraction of
+    a sample on their high-frequency part and averaged: the beat stays, noise drops ~sqrt(N) times.
+    Returns count variants, each the average of its own non-overlapping group of beats,
+    so the movement does not sound like one repeated sample.
+    """
+    pre = int(min(0.02, interval * 0.3) * SR)
+    post = int(min(0.06, interval * 0.6) * SR)
+    L = pre + post
+    hp = sosfiltfilt(butter(4, 3000, "highpass", fs=SR, output="sos"), y)
+    segs, hsegs = [], []
+    for p in beats:
+        if p - pre - 200 >= 0 and p + post + 200 < len(y):
+            segs.append(y[p - pre - 200:p + post + 200])
+            hsegs.append(hp[p - pre - 200:p + post + 200])
+    segs, hsegs = np.array(segs), np.array(hsegs)
+    max_lag = int(0.002 * SR)
+    shifts = np.zeros(len(segs))
+    template = np.median(hsegs[:, 200:200 + L], axis=0)
+    for _ in range(iterations):
+        corr = np.zeros(len(segs))
+        for i, h in enumerate(hsegs):
+            c = np.correlate(h[200 - max_lag:200 + L + max_lag], template, "valid")
+            k = int(np.argmax(c))
+            # parabolic peak interpolation -> fractional samples
+            if 0 < k < len(c) - 1:
+                a, b, d = c[k - 1], c[k], c[k + 1]
+                frac = 0.5 * (a - d) / (a - 2 * b + d) if (a - 2 * b + d) != 0 else 0.0
+            else:
+                frac = 0.0
+            shifts[i] = k - max_lag + frac
+            corr[i] = c[k] / (np.linalg.norm(h[200:200 + L]) * np.linalg.norm(template) + 1e-12)
+        aligned_h = np.array([_shift(h, s)[200:200 + L] for h, s in zip(hsegs, shifts)])
+        keep = corr >= np.percentile(corr, 40)  # drop the worst 40% (beats with interference)
+        template = aligned_h[keep].mean(axis=0)
+    aligned = np.array([_shift(s, sh)[200:200 + L] for s, sh in zip(segs, shifts)])
+    good = np.where(keep)[0]
+    groups = np.array_split(good, count)
+    return [aligned[g].mean(axis=0) for g in groups], [len(g) for g in groups]
+
+
+def post_clean(seg):
+    """
+    Final cleanup of an averaged beat: the residual noise is stationary, its profile is taken
+    from the window tail (no beat there), suppressed with a Wiener filter, then a soft
+    expander mutes everything that is not at least ~8 dB above the residual floor.
+    """
+    from scipy.signal import stft, istft
+    nper, hop = 256, 64
+    f, t, Z = stft(seg, SR, nperseg=nper, noverlap=nper - hop)
+    P = np.abs(Z) ** 2
+    tail_frames = t > (len(seg) / SR - 0.035)
+    Pn = P[:, tail_frames].mean(axis=1, keepdims=True) * 1.5
+    G = np.maximum(1.0 - 2.5 * Pn / (P + 1e-20), 0.02)
+    k = np.ones(3) / 3
+    G = np.apply_along_axis(lambda g: np.convolve(g, k, "same"), 0, G)
+    _, out = istft(Z * G, SR, nperseg=nper, noverlap=nper - hop)
+    out = out[:len(seg)]
+    env = np.convolve(np.abs(out), np.ones(48) / 48, "same")
+    floor = np.median(env[-int(0.03 * SR):]) + 1e-9
+    ratio = env / floor
+    gain = np.clip((ratio - 1.5) / (6.0 - 1.5), 0.0, 1.0) ** 2
+    gain = np.convolve(gain, np.ones(96) / 96, "same")  # no gain "chatter"
+    return out * gain
+
+
+def gate(seg):
+    """Trims silence before and after the beat with smooth edges."""
+    env = np.convolve(np.abs(seg), np.ones(24) / 24, "same")
+    above = np.where(env > env.max() * 0.03)[0]
+    start = max(0, above[0] - int(0.0008 * SR))
+    # end: the first "sustained silence" after the peak - 4 ms in a row below -40 dB from the peak.
+    # Isolated residual noise blips after it are dropped.
+    peak = int(np.argmax(env))
+    quiet = env < env.max() * 0.01
+    run = int(0.004 * SR)
+    end = len(seg)
+    count = 0
+    for i in range(peak, len(seg)):
+        count = count + 1 if quiet[i] else 0
+        if count >= run:
+            end = i - run + int(0.003 * SR)
+            break
+    seg = seg[start:min(end, len(seg))].copy()
+    fi = int(0.0004 * SR)
+    fo = min(int(0.005 * SR), len(seg) // 3)
+    seg[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2
+    seg[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
+    return seg
 
 
 def normalize_group(segs):
@@ -150,7 +250,7 @@ def normalize_group(segs):
 
 
 def muffle(seg):
-    # мягкий срез верхов + небольшой подъём середины: "глуше", но удар остаётся различимым
+    # gentle high cut + slight mid lift: "softer", but the beat stays distinct
     lp = sosfilt(butter(2, 3800, "lowpass", fs=SR, output="sos"), seg)
     mid = sosfilt(butter(2, [1800, 4200], "bandpass", fs=SR, output="sos"), seg)
     return lp + 0.6 * mid
@@ -179,8 +279,10 @@ def main():
     ap.add_argument("name")
     ap.add_argument("raw_dir")
     ap.add_argument("--variants", type=int, default=3)
-    ap.add_argument("--muffled", default=None, help="имя для глухой версии")
+    ap.add_argument("--muffled", default=None, help="name for the soft version")
     ap.add_argument("--preview", default=None)
+    ap.add_argument("--average", action="store_true",
+                    help="coherent averaging for noisy recordings (needs 100+ beats)")
     a = ap.parse_args()
 
     x = load(a.input)
@@ -190,20 +292,35 @@ def main():
     print("notches (Hz):", [round(f) for f in notches])
     y = denoise(clean(x, notches), pk, interval)
 
-    # номер удара от первого: даёт чётность (тик/так) даже если какой-то удар не распознан
+    # beat number from the first one: gives parity (tick/tock) even if a beat was missed
     idx = np.round((pk - pk[0]) / (interval * SR)).astype(int)
+
+    if a.average:
+        # average the signal without Wiener denoising (it may distort the beat), but with high-pass and notches
+        yc = clean(x, notches)
+        tk, ntk = coherent_average(yc, pk[2:-2][idx[2:-2] % 2 == 0], interval, a.variants)
+        tc, ntc = coherent_average(yc, pk[2:-2][idx[2:-2] % 2 == 1], interval, a.variants)
+        print("averaged beats per variant: tick", ntk, "tock", ntc)
+        ticks = [gate(post_clean(s)) for s in tk]
+        tocks = [gate(post_clean(s)) for s in tc]
+        write_outputs(a, ticks, tocks, interval)
+        return
     noise_rms = np.sqrt(np.mean(np.concatenate(
         [y[p + int(0.45 * interval * SR):p + int(0.55 * interval * SR)] for p in pk[2:-2]]) ** 2))
     groups = {0: [], 1: []}
     for p, k in zip(pk[2:-2], idx[2:-2]):
         seg = cut(y, p, interval)
-        if np.abs(seg).max() / (noise_rms + 1e-12) > 20:  # только чистые удары
+        if np.abs(seg).max() / (noise_rms + 1e-12) > 20:  # clean beats only
             groups[k % 2].append(seg)
     print("clean beats: tick", len(groups[0]), "tock", len(groups[1]))
 
     ticks, st = pick_typical(groups[0], a.variants)
     tocks, so = pick_typical(groups[1], a.variants)
     print("similarity tick", np.round(st, 3), "tock", np.round(so, 3))
+    write_outputs(a, ticks, tocks, interval)
+
+
+def write_outputs(a, ticks, tocks, interval):
     allv = normalize_group(ticks + tocks)
     ticks, tocks = allv[:a.variants], allv[a.variants:]
 

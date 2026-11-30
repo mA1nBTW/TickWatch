@@ -5,17 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.util.Log
 import ua.pavlenko.tickwatch.R
 import ua.pavlenko.tickwatch.audio.TickEngine
@@ -23,35 +19,23 @@ import ua.pavlenko.tickwatch.data.TickSettings
 import ua.pavlenko.tickwatch.ui.MainActivity
 
 /**
- * Foreground-сервис: живёт, пока тиканье включено, и решает, когда звучать.
+ * Foreground service: alive while ticking is enabled, decides when to make sound.
  *
- * Звучит, только если одновременно: тиканье включено + экран активен (не AOD) +
- * нет режима тишины. При выключенном экране сервис спит и ничего не делает:
- * просыпается только от системного события "экран включён".
+ * Sound plays only when all of these hold: ticking is enabled, the screen is lit
+ * (not AOD), and no silent mode is active. While the screen is dark the service does
+ * nothing and is woken only by system events (display state / screen on).
  */
 class TickService : Service() {
 
     private lateinit var settings: TickSettings
     private lateinit var engine: TickEngine
     private lateinit var silence: SilenceMonitor
+    private lateinit var screen: ScreenMonitor
     private val main = Handler(Looper.getMainLooper())
 
     private var initialized = false
-    private var screenOn = true
     private var audioError = false
-
-    private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_SCREEN_ON -> {
-                    screenOn = true
-                    audioError = false // повторная попытка после ошибки звука
-                }
-                Intent.ACTION_SCREEN_OFF -> screenOn = false
-            }
-            evaluate()
-        }
-    }
+    private var lastReason: TickReason? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TickSettings.KEY_ENABLED) {
@@ -72,18 +56,21 @@ class TickService : Service() {
             return
         }
         engine = TickEngine(this).also {
-            it.onError = { main.post { audioError = true; evaluate() } }
+            it.onError = { e ->
+                TickLog.add("audio error: ${e.javaClass.simpleName}: ${e.message}")
+                main.post { audioError = true; evaluate() }
+            }
         }
         silence = SilenceMonitor(this) { evaluate() }
-        screenOn = getSystemService(PowerManager::class.java)?.isInteractive ?: true
-
-        registerSystemReceiver(this, screenReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_SCREEN_OFF)
-        })
+        screen = ScreenMonitor(this) { active ->
+            if (active) audioError = false // retry after an audio error on the next wake
+            evaluate()
+        }
         settings.prefs.registerOnSharedPreferenceChangeListener(prefListener)
         silence.register()
+        screen.register()
         initialized = true
+        TickLog.add("service started")
         evaluate()
     }
 
@@ -101,13 +88,11 @@ class TickService : Service() {
     override fun onDestroy() {
         if (initialized) {
             initialized = false
-            try {
-                unregisterReceiver(screenReceiver)
-            } catch (_: IllegalArgumentException) {
-            }
             settings.prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
             silence.unregister()
+            screen.unregister()
             engine.stop()
+            TickLog.add("service stopped")
         }
         TickStatus.publish(TickState(serviceRunning = false, reason = TickReason.OFF))
         super.onDestroy()
@@ -118,10 +103,14 @@ class TickService : Service() {
         val reason = when {
             !settings.enabled -> TickReason.OFF
             audioError -> TickReason.ERROR
-            !screenOn -> TickReason.SCREEN_OFF
+            !screen.isActive() -> TickReason.SCREEN_OFF
             else -> silence.currentReason() ?: TickReason.PLAYING
         }
         if (reason == TickReason.PLAYING) engine.start(settings.config()) else engine.stop()
+        if (reason != lastReason) {
+            lastReason = reason
+            TickLog.add("state: $reason")
+        }
         TickStatus.publish(TickState(serviceRunning = true, reason = reason))
     }
 
@@ -138,8 +127,9 @@ class TickService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         true
     } catch (e: Exception) {
-        // Например, ForegroundServiceStartNotAllowedException при старте из фона
+        // e.g. ForegroundServiceStartNotAllowedException when started from the background
         Log.e(TAG, "Cannot enter foreground", e)
+        TickLog.add("cannot start foreground service: ${e.javaClass.simpleName}")
         false
     }
 

@@ -1,197 +1,181 @@
-# TickWatch - тиканье для Galaxy Watch 7
+# TickWatch
 
-Приложение для Wear OS: часы тикают звуком механических часов с любым циферблатом, в том числе с кастомным.
+**Make your Wear OS watch tick like a real mechanical watch - with any watch face, including custom ones.**
 
-- 4 ритма: **1 удар/с** (синхронно с секундной стрелкой), **5**, **6** и **8 ударов/с** (как настоящая механика: 5 - как в референсной записи, 18 000 полуколебаний в час; 8 - калибр TAG Heuer, 28 800)
-- Звуки: **«Запись»** (по умолчанию) и **«Запись, глуше»** - удары, вырезанные из записи настоящих часов и очищенные от шума, по 3 варианта «тика» и «така», чтобы ход звучал живо. Плюс 4 синтезированных: Heuer, Классика, Глухой, Кварц
-- Тикает **только при включённом экране**. В AOD молчит
-- Само замолкает в режимах «Не беспокоить», «Сон», «Театр», «Без звука» и во время звонка
-- Управление: приложение «Тиканье» и плитка с кнопкой ВКЛ/ВЫКЛ
+Samsung's built-in "Ticking sound" setting only works with a few stock watch faces, and modern custom watch faces (Watch Face Format) cannot play sound at all. TickWatch is a small standalone app that adds the ticking itself: real recorded watch movements, played in perfect rhythm whenever the screen is lit.
+
+- **Real watch sounds.** Beats extracted from recordings of real mechanical movements, cleaned of hum and hiss, with several variants per beat so the movement sounds alive rather than looped. Synthesized sounds are included as well.
+- **Authentic rhythms.** 1 beat/s (in sync with the second hand), or 5, 6 and 8 beats/s like real mechanical calibres (18,000 / 21,600 / 28,800 vph).
+- **Sample-accurate timing.** No timers, no "limping" rhythm: beats are written into a continuous audio stream and locked to the system clock.
+- **Ticks only when you look.** Plays while the screen is lit, including raise-to-wake. Silent in always-on display (AOD), Do Not Disturb, Bedtime, Theater, Mute, and during calls.
+- **Battery friendly.** The audio output is fully released while the screen is off.
+- **Tile** for one-tap on/off, plus a settings app.
+- **No internet permission**, no data collection, works without a phone.
+- Languages: English, Ukrainian, Russian.
+
+Requirements: Wear OS 3 or newer (Android 11+). Developed on a Samsung Galaxy Watch 7; it should work on any Wear OS watch with a speaker.
 
 ---
 
-## 0. Без Android Studio (сборка в облаке + установка с телефона)
+## Install
 
-Если не хочется качать Android Studio:
+### 1. Download
 
-**Собрать APK на GitHub (бесплатно):**
-1. Зарегистрируйся на github.com → **New repository** → имя `TickWatch` → **Create**.
-2. **uploading an existing file** → перетащи в окно **содержимое** папки `TickWatch` (папки `app`, `gradle`, `tools` и файлы). Скрытая папка `.github` при перетаскивании может потеряться, поэтому её проще создать вручную: **Add file → Create new file** → в имени файла впиши `.github/workflows/build.yml` → вставь содержимое этого файла из архива → **Commit**.
-3. Вкладка **Actions** → запуск **Build APK** (стартует сам, ~5 минут). Зелёная галочка = собралось.
-4. Открой запуск → внизу **Artifacts → TickWatch-apk** → скачается zip с `app-debug.apk`.
+Open **[Releases](../../releases)** and download the latest `TickWatch-x.y.z.apk`.
 
-Если сборка упала (красный крестик) - открой шаг с ошибкой и пришли текст.
+### 2. Enable debugging on the watch
 
-**Установить на часы с телефона, без ноутбука:**
-1. На часах включи **Отладку ADB** и **Отладку по Wi-Fi** (раздел 3 ниже). Телефон и часы - в одной Wi-Fi сети.
-2. На телефон поставь приложение для установки APK на Wear OS, например **Wear Installer 2**, **WearLoad** или **GeminiMan WearOS Manager**.
-3. Укажи в нём IP и порт с экрана «Отладка по Wi-Fi» на часах (для сопряжения - код из «Связать новое устройство»), выбери `app-debug.apk` → установить. На часах подтверди «Разрешить отладку».
+1. **Settings → About watch → Software information** → tap **Software version** 5-7 times until "Developer mode turned on" appears.
+2. **Settings → Developer options**:
+   - **ADB debugging** → on
+   - **Turn off automatic Wi-Fi** → on (otherwise the watch may drop Wi-Fi while connected to the phone over Bluetooth)
+   - **Wireless debugging** → on
+3. Make sure the watch is connected to the **same Wi-Fi network** as your phone or computer. If the connection fails, temporarily turn off Bluetooth on the watch.
 
-**Или с ноутбука, но без Studio:** скачай только **SDK Platform-Tools** (~15 МБ, это `adb`): https://developer.android.com/tools/releases/platform-tools → распакуй → дальше команды из разделов 4-5 (способ Б).
+### 3. Install the APK
 
-## 1. Что понадобится
+**From your phone (no computer needed).** Install an APK installer for Wear OS, for example *WearLoad*, *GeminiMan WearOS Manager* or *Wear Installer 2*. Enter the IP address and port shown on the watch under **Wireless debugging** (for the first pairing, use **Pair new device** and its code), pick the `.apk` and install. Confirm "Allow debugging" on the watch.
 
-- **Android Studio**, последняя версия: https://developer.android.com/studio
-- Часы и ноутбук **в одной Wi-Fi сети**
-- Около 20 минут на первую установку
+**From a computer.** Download Google's [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (it contains `adb`, about 15 MB), then:
 
-## 2. Открыть проект
+```
+adb pair <ip>:<pairing-port>        # once, with the code from "Pair new device"
+adb connect <ip>:<port>             # port from the main "Wireless debugging" screen
+adb install -r TickWatch-x.y.z.apk
+```
 
-1. Распакуй архив, например в `C:\Projects\TickWatch`.
-2. Android Studio → **File → Open** → выбери папку `TickWatch` (там, где лежит `settings.gradle.kts`).
-3. Подожди, пока пройдёт **Gradle Sync** (полоса внизу). В первый раз Studio скачает Gradle и библиотеки, это займёт несколько минут.
+Turn **Wireless debugging** off afterwards - it drains the battery.
 
-Если что-то пошло не так:
+### Updating
 
-| Сообщение | Что делать |
+Download the new release and install it the same way: it installs over the old version and keeps your settings.
+
+> Early test builds (before 1.1) were signed with a different key. If an update fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, uninstall the old version once: `adb uninstall ua.pavlenko.tickwatch`.
+
+---
+
+## Use
+
+1. Open **TickWatch** on the watch and turn the switch on.
+2. Pick a **rhythm** and a **sound**. While ticking is off, every choice plays a short preview; while it is on, changes are heard live.
+3. Set the **volume**. The overall loudness is the watch's **Media** volume (Settings → Sounds and vibration → Volume).
+4. Add the **tile**: swipe left past your last tile → **+ Add tile** → **TickWatch**. The big button toggles ticking, the chip opens the settings.
+
+### Sync with the second hand
+
+At 1 beat/s every tick is aligned to the start of a system second - the same moment your watch face moves its second hand. Speakers add a little latency, so fine-tune it with **Offset**: if the sound comes *before* the hand, move it to plus; if *after*, to minus.
+
+### When it ticks
+
+| Situation | Ticking |
 |---|---|
-| Предлагает обновить Android Gradle Plugin (Upgrade Assistant) | Можно соглашаться, проект совместим |
-| `Unsupported Java` / ошибка про версию JDK | **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK** → выбери `jbr-21` (встроенный в Studio) |
-| `SDK location not found` | Studio обычно создаёт `local.properties` сама. Если нет: **File → Project Structure → SDK Location** |
-| Не установлен Android SDK 35 | Studio предложит ссылку «Install missing platform» - нажми |
+| Screen lit (raise to wake, tap, button) | Ticks |
+| Screen off / always-on display (AOD) | Silent, no battery use |
+| Do Not Disturb, Bedtime | Silent |
+| Sound mode **Mute** | Silent |
+| Sound mode **Vibrate** | **Ticks** (ticking is not a notification) |
+| Call or incoming call | Silent |
+| Bluetooth headphones connected | Ticks from the watch speaker, not in the headphones |
+| Music playing | Music is not paused (no audio focus is taken) |
+| Watch restarted | Off - turn it on again from the tile (no autostart by design) |
 
-## 3. Включить отладку на часах
+The ongoing "Ticking is on" notification is hidden by default on Wear OS 4+, because the app deliberately does not ask for notification permission. This does not affect how it works.
 
-1. На часах: **Настройки → О часах → Программное обеспечение** → тапни **«Версия ПО»** 5-7 раз, пока не появится «Режим разработчика включён».
-2. **Настройки → Параметры разработчика**:
-   - **Отладка ADB** → вкл
-   - **Отладка по Wi-Fi** → вкл (часы должны быть в той же Wi-Fi сети, что и ноутбук)
+---
 
-## 4. Подключить часы к ноутбуку
+## Troubleshooting
 
-`adb` лежит в `%LOCALAPPDATA%\Android\Sdk\platform-tools\`. Удобнее всего через терминал внутри Android Studio (вкладка **Terminal** внизу):
-
-```powershell
-cd $env:LOCALAPPDATA\Android\Sdk\platform-tools
-```
-
-1. На часах: **Отладка по Wi-Fi → Связать новое устройство**. Появится код и адрес вида `192.168.1.50:41235`.
-2. На ноутбуке:
-   ```powershell
-   .\adb pair 192.168.1.50:41235
-   ```
-   Введи 6-значный код с часов.
-3. Вернись на экран **Отладка по Wi-Fi**: там указан другой адрес (IP тот же, порт другой), например `192.168.1.50:39017`:
-   ```powershell
-   .\adb connect 192.168.1.50:39017
-   .\adb devices
-   ```
-   В списке должны появиться часы. На часах подтверди запрос «Разрешить отладку».
-
-Сопряжение делается один раз. Потом достаточно `adb connect` (порт после перезагрузки часов меняется, смотри его на том же экране).
-
-## 5. Установить
-
-**Способ А (проще).** В Android Studio сверху в списке устройств выбери часы (Galaxy Watch7) и нажми зелёную кнопку **Run ▶**. Приложение установится и откроется на часах.
-
-**Способ Б (через APK).** **Build → Generate App Bundles or APKs → Generate APKs** (в старых версиях Studio: **Build → Build APK(s)**). Файл появится в `app\build\outputs\apk\debug\app-debug.apk`:
-```powershell
-.\adb install -r C:\Projects\TickWatch\app\build\outputs\apk\debug\app-debug.apk
-```
-
-После установки отладку по Wi-Fi можно выключить: она быстро сажает батарею часов.
-
-## 6. Первая настройка
-
-1. Открой на часах приложение **«Тиканье»** → включи переключатель вверху.
-2. Выбери **ритм** и **звук** (по умолчанию: 5 ударов/с, «Запись»). При выключенном тиканье выбор сразу проигрывается для прослушивания, при включённом изменения слышны вживую.
-3. **Громкость**: ползунок в приложении + системная громкость **«Медиа»** (Настройки → Звук и вибрация → Громкость). Если не слышно - первым делом проверь «Медиа».
-4. **Батарея → «Снять ограничения»**, чтобы система никогда не усыпляла сервис. Если часы не открывают этот экран, выполни на ноутбуке:
-   ```powershell
-   .\adb shell dumpsys deviceidle whitelist +ua.pavlenko.tickwatch
-   ```
-5. **Плитка**: на циферблате свайп влево до конца → **«+ Добавить плитку»** → **«Тиканье»**. Кнопка в центре включает и выключает тиканье, «Настройки» открывает приложение.
-
-### Синхронизация со стрелкой (режим 1 удар/с)
-
-Удар привязан к началу каждой секунды системных часов, так же как секундная стрелка циферблата. Если на слух звук чуть опережает или отстаёт от стрелки (зависит от задержки динамика), подстрой **«Сдвиг»** в приложении:
-- звук **раньше** стрелки → сдвигай в **плюс**;
-- звук **позже** стрелки → в **минус**.
-
-## 7. Как ведёт себя
-
-| Ситуация | Тиканье |
+| Problem | What to do |
 |---|---|
-| Экран включён (поднял руку, коснулся) | Тикает |
-| Экран погас / AOD | Молчит, процессор не тратится |
-| «Не беспокоить», «Сон» | Молчит |
-| Режим звука «Без звука» | Молчит |
-| Режим звука «Вибрация» | **Тикает** (тиканье - не уведомление) |
-| Звонок, входящий вызов | Молчит |
-| Подключены Bluetooth-наушники | Тикает из динамика часов, а не в наушники |
-| Играет музыка | Тиканье не ставит её на паузу (аудиофокус не забирается) |
-| Перезагрузка часов | Выключено, включи плиткой (автозапуска нет, как ты и выбрал) |
+| No sound | Check the watch **Media** volume and the app's volume slider. The status under the main switch shows why it is paused. |
+| Status says "Paused: …" | Turn that mode off. "Vibrate" does not silence ticking, "Mute" does. |
+| Doesn't tick on raise-to-wake | Open **Diagnostics → Event log** in the app, raise your wrist and look at what the system reported (`display=`, `interactive=`). Please include this log in a bug report. |
+| "Audio output error" | Turn the screen off and on - the app retries. If it keeps happening, report it with the event log. |
+| "Remove restrictions" does nothing | Many watches (including Galaxy Watch) don't implement this system screen. It is **optional** - ticking runs as a foreground service and works without it. Advanced: `adb shell dumpsys deviceidle whitelist +ua.pavlenko.tickwatch` |
+| Tile shows an old state | The system sometimes delays tile updates; the button always works. |
+| `adb` can't find the watch | Toggle Wireless debugging off and on, then `adb connect` with the new port. Check that the watch is really on Wi-Fi (not only Bluetooth). |
 
-Постоянное уведомление «Тиканье включено» на Wear OS 4+ по умолчанию скрыто: приложение специально не просит разрешение на уведомления. На работу это не влияет.
+For developers: Logcat tags `TickEngine`, `TickService`, `SilenceMonitor`.
 
-## 8. Как это устроено
+---
+
+## How it works
 
 ```
- Плитка ──► ToggleActivity ─┐
-                            ├──► TickController ──► TickService (foreground)
- Приложение (MainActivity) ─┘                        │  экран вкл/выкл, режимы тишины,
-                                                     │  настройки (SharedPreferences)
-                                                     ▼
-                                                TickEngine (аудио-поток)
-                                                     │  BeatScheduler + FrameClock
-                                                     ▼
-                                               AudioTrack → динамик часов
+ Tile ──► ToggleActivity ─┐
+                          ├──► TickController ──► TickService (foreground service)
+ App (MainActivity) ──────┘                        │  ScreenMonitor: display state + screen broadcasts
+                                                   │  SilenceMonitor: DND, Mute, Theater, Bedtime, calls
+                                                   ▼
+                                              TickEngine (audio thread)
+                                                   │  BeatScheduler + FrameClock
+                                                   ▼
+                                             AudioTrack ──► watch speaker
 ```
 
-**Почему сторонние приложения «лагают»** и как это решено здесь:
+**Why typical "ticking apps" stutter, and what this one does instead:**
 
-1. **Нет таймеров.** Обычный подход «раз в секунду проиграть звук» дрожит на 5-30 мс: Android будит поток неточно, а запуск звука каждый раз имеет плавающую задержку. На 8 ударах в секунду это слышно как хромающий ритм.
-2. **Непрерывный аудиопоток.** `TickEngine` пишет в `AudioTrack` сплошной поток PCM (48 000 сэмплов/с), а удары вписывает в него **с точностью до сэмпла** (~0,02 мс). Темп задают часы аудиочипа, а не планировщик потоков.
-3. **Привязка к реальному времени.** `AudioTrack.getTimestamp()` сообщает, в какой момент реально прозвучит каждый кадр. `FrameClock` переводит «время удара» в «номер кадра». Мелкий шум измерений сглаживается (как фазовая автоподстройка, PLL), большие скачки исправляются сразу.
-4. **Нумерация ударов от эпохи Unix** (`BeatClock`): каждый N-й удар точно совпадает с началом секунды, поэтому ритм привязан к секундной стрелке, а не к моменту включения экрана.
-5. **Экономия батареи.** Звук идёт только при включённом экране. При выключении `AudioTrack` полностью освобождается (усилитель выключается), а сервис спит до системного события «экран включён». Foreground-сервис не даёт системе убить приложение в фоне.
+1. **No timers.** "Play a sound once per second" jitters by 5-30 ms: Android wakes threads imprecisely and starting a sound has variable latency. At 8 beats/s this is clearly audible.
+2. **One continuous audio stream.** `TickEngine` feeds `AudioTrack` an uninterrupted 48 kHz PCM stream and writes each beat into it with **sample accuracy** (~0.02 ms). The rhythm is driven by the audio hardware clock, not by the thread scheduler.
+3. **Locked to real time.** `AudioTrack.getTimestamp()` tells when each frame is actually heard. `FrameClock` maps "beat time" to "frame index"; small measurement noise is smoothed like a PLL, large jumps are corrected at once.
+4. **Beats numbered from the Unix epoch** (`BeatClock`), so every N-th beat lands exactly on a second boundary - in step with the second hand, not with the moment you turned the screen on.
+5. **Real screen detection.** A button press makes the watch "interactive" and sends `ACTION_SCREEN_ON`, but raise-to-wake may only light the display. `ScreenMonitor` therefore also follows the physical display state (`STATE_ON` vs. `STATE_DOZE` for AOD).
+6. **Battery.** Audio runs only while the screen is lit; when it turns off, the `AudioTrack` is released (speaker amplifier off) and the service sleeps until the next display change.
 
-| Файл | Что делает |
+| File | Purpose |
 |---|---|
-| `audio/BeatClock.kt` | Математика времени: `BeatClock`, `FrameClock`, `BeatScheduler` (покрыто тестами) |
-| `audio/TickEngine.kt` | Аудио-поток, микширование ударов, громкость |
-| `audio/WavDecoder.kt`, `SoundBank.kt` | Загрузка WAV из `res/raw`, кэш |
-| `audio/TickPreview.kt` | Прослушивание в настройках |
-| `service/TickService.kt` | Foreground-сервис: решает, когда звучать |
-| `service/SilenceMonitor.kt` | «Не беспокоить», «Без звука», «Театр», «Сон», звонок |
-| `service/TickController.kt` | Включение/выключение из приложения и плитки |
-| `tile/TickTileService.kt` | Плитка |
-| `ui/MainActivity.kt` | Экран настроек (Compose for Wear OS) |
-| `tools/extract_ticks.py` | Нарезка ударов из записи настоящих часов (шумоподавление, выбор типичных ударов) |
-| `tools/gen_sounds.py` | Синтез звуков (Python, numpy, scipy) |
+| `audio/BeatClock.kt` | Timing math: `BeatClock`, `FrameClock`, `BeatScheduler`, `BeatVariation` (unit-tested) |
+| `audio/TickEngine.kt` | Audio thread, beat mixing, volume |
+| `audio/WavDecoder.kt`, `SoundBank.kt` | Loading WAV beats from `res/raw`, cache |
+| `audio/TickPreview.kt` | Preview in the settings |
+| `service/TickService.kt` | Foreground service: decides when to play |
+| `service/ScreenMonitor.kt` | Is the screen really lit |
+| `service/SilenceMonitor.kt` | Silent modes and calls |
+| `service/TickStatus.kt` | Current state + diagnostics event log |
+| `tile/TickTileService.kt` | Tile |
+| `ui/MainActivity.kt` | Settings screen (Compose for Wear OS) |
+| `tools/extract_ticks.py` | Extracts clean beats from a recording of a real watch |
+| `tools/gen_sounds.py` | Synthesizes the "Synth" sounds |
 
-Юнит-тесты: правый клик по `app/src/test` → **Run 'Tests in ...'**. Там 13 тестов: точность ритма, отсутствие дублей, устойчивость к переводу часов и к дрейфу аудиочипа, разброс вариантов ударов, декодер WAV.
+Unit tests cover rhythm accuracy, no lost or duplicated beats, robustness to clock jumps and audio-clock drift, variant distribution and the WAV decoder.
 
-## 9. Свой звук
+---
 
-**Из записи настоящих часов (лучший способ).** Звук «Запись» сделан именно так, из файла `spinopel-mechanical-clock-ticking-for-one-minute` (Pixabay). Возьми любую запись тиканья (mp3 или wav, хотя бы 20-30 секунд, чем тише фон, тем лучше) и запусти:
-```powershell
-pip install numpy scipy
-python tools\extract_ticks.py моя_запись.mp3 rec app\src\main\res\raw --variants 3 --muffled recsoft --preview previews
+## Build from source
+
+**With GitHub Actions (no Android Studio).** Fork the repository, open **Actions** and enable workflows. Every push builds the app, runs the unit tests and (on `main`) publishes a release with the `.apk`. You can also start a build manually: **Actions → Build APK → Run workflow**.
+
+**Locally.** Android Studio (open the project folder), or from the command line with JDK 17 and the Android SDK:
+
 ```
-Скрипт сам определит ритм записи, уберёт шипение и тональный писк, выберет по 3 самых типичных «тика» и «така» и перезапишет файлы `tick_rec_*` и `tick_recsoft_*`. Для mp3 нужен ffmpeg. Пересобери приложение - и на часах будет новый звук.
-
-**Подложить файлы вручную.** Замени файлы в `app/src/main/res/raw/`, например `tick_heuer_a.wav` («тик») и `tick_heuer_b.wav` («так»). Подходит любой WAV: 16/24/32 бит или float, моно или стерео, любая частота (приложение само приведёт к 48 кГц). Важно:
-- длина 20-60 мс, не больше секунды;
-- **без тишины в начале**, иначе удар опоздает относительно стрелки;
-- имя файла - латиница в нижнем регистре.
-
-**Перегенерировать синтезом.** Параметры каждого звука (частоты резонансов, затухание, срез верхов `lp` = «глухость») лежат в начале `tools/gen_sounds.py`:
-```powershell
-pip install numpy scipy
-python tools\gen_sounds.py app\src\main\res\raw previews
+./gradlew testReleaseUnitTest assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
 ```
-В папке `previews` появятся файлы для прослушивания.
 
-## 10. Если не работает
+**Signing.** All builds are signed with `app/tickwatch.keystore`, so updates install over each other. The key is public on purpose (this is a sideloaded hobby app). If you distribute your own builds, replace it with your own keystore in `app/build.gradle.kts`.
 
-| Проблема | Решение |
-|---|---|
-| Не слышно звука | Громкость «Медиа» на часах; ползунок «Громкость» в приложении; статус под переключателем (там видна причина паузы) |
-| Под переключателем «Пауза: …» | Выключи соответствующий режим. «Вибрация» тиканье не глушит, «Без звука» - глушит |
-| «Ошибка вывода звука» | Выключи и включи экран, приложение повторит попытку. Если повторяется - пришли лог (ниже) |
-| Плитка показывает старое состояние | Система иногда обновляет плитки с задержкой; нажатие на кнопку всегда срабатывает |
-| `adb: device offline` / не находит часы | Выключи и включи «Отладку по Wi-Fi», заново `adb connect` с новым портом |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | `.\adb uninstall ua.pavlenko.tickwatch` и установи заново |
+---
 
-**Логи:** Android Studio → **Logcat** → фильтр `tag:TickEngine | tag:TickService | tag:SilenceMonitor`.
+## Add your own sound
+
+The best source is a recording of a real watch: 20+ seconds, as quiet a background as possible, the watch close to the microphone.
+
+```
+pip install numpy scipy            # + ffmpeg for mp3 input
+python tools/extract_ticks.py my_watch.mp3 mywatch app/src/main/res/raw --variants 3 --muffled mywatchsoft --preview previews
+# noisy recording with 100+ beats? add --average
+```
+
+The script detects the rhythm, removes hum, hiss and tonal whine, picks the most typical "tick" and "tock" beats (or, with `--average`, aligns hundreds of beats to a fraction of a sample and averages them, like a timegrapher, which lowers the noise by about √N), trims and level-matches them. Listen to the files in `previews`, then add an entry to `TickSound` in `data/TickSettings.kt` and its name to `res/values*/strings.xml`.
+
+Manual files work too: any WAV (8/16/24/32-bit or float, mono or stereo, any sample rate - the app resamples to 48 kHz), 20-60 ms long, **no silence at the start** (or the beat will be late against the second hand), lowercase file names.
+
+---
+
+## Sound credits
+
+- **Vintage** - derived from "Mechanical clock ticking for one minute" by *spinopel* ([Pixabay](https://pixabay.com/), Pixabay Content License).
+- **Automatic**, **Steel** - derived from recordings of real automatic watches supplied to the project. If you are the author of one of these recordings and want it credited differently or removed, please open an issue.
+- **Synth** sounds - synthesized by `tools/gen_sounds.py`.
+
+Watch brand names are trademarks of their owners; this project is not affiliated with any watch manufacturer.

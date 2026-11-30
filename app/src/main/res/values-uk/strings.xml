@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Цокання</string>
+    <string name="tile_label">Цокання</string>
+
+    <string name="channel_name">Цокання</string>
+    <string name="channel_description">Постійне сповіщення, поки цокання увімкнене</string>
+    <string name="notification_title">Цокання увімкнене</string>
+    <string name="notification_text">Цокає, коли екран увімкнений</string>
+    <string name="action_turn_off">Вимкнути</string>
+
+    <string name="toast_on">Цокання увімкнене</string>
+    <string name="toast_off">Цокання вимкнене</string>
+    <string name="toast_failed">Не вдалося увімкнути цокання</string>
+
+    <string name="reason_off">Вимкнено</string>
+    <string name="reason_playing">Цокає</string>
+    <string name="reason_screen_off">Чекає на увімкнення екрана</string>
+    <string name="reason_dnd">Пауза: «Не турбувати»</string>
+    <string name="reason_mute">Пауза: режим «Без звуку»</string>
+    <string name="reason_theater">Пауза: режим «Театр»</string>
+    <string name="reason_bedtime">Пауза: режим «Сон»</string>
+    <string name="reason_call">Пауза: дзвінок</string>
+    <string name="reason_error">Помилка виведення звуку</string>
+
+    <string name="rhythm_1">1 удар/с</string>
+    <string name="rhythm_1_sub">Синхронно із секундною стрілкою</string>
+    <string name="rhythm_5">5 ударів/с</string>
+    <string name="rhythm_5_sub">Механіка, 18 000 пк/год</string>
+    <string name="rhythm_6">6 ударів/с</string>
+    <string name="rhythm_6_sub">Механіка, 21 600 пк/год</string>
+    <string name="rhythm_8">8 ударів/с</string>
+    <string name="rhythm_8_sub">Механіка, 28 800 пк/год</string>
+
+    <string name="sound_auto">Автоматик</string>
+    <string name="sound_auto_sub">Справжній механічний годинник, чіткий</string>
+    <string name="sound_auto_soft">Автоматик, м\'який</string>
+    <string name="sound_steel">Сталь</string>
+    <string name="sound_steel_sub">Інший справжній годинник, дзвінкіший</string>
+    <string name="sound_steel_soft">Сталь, м\'який</string>
+    <string name="sound_vintage">Вінтаж</string>
+    <string name="sound_vintage_sub">Справжній годинниковий механізм</string>
+    <string name="sound_vintage_soft">Вінтаж, м\'який</string>
+    <string name="sound_soft_sub">Той самий запис, м\'якше</string>
+    <string name="sound_synth_soft">Синтез: м\'який</string>
+    <string name="sound_synth_classic">Синтез: класика</string>
+    <string name="sound_synth_muffled">Синтез: глухий</string>
+    <string name="sound_synth_quartz">Синтез: кварц</string>
+    <string name="sound_synth_sub">Синтезований</string>
+
+    <string name="header_ticking">Цокання</string>
+    <string name="switch_on">Увімкнено</string>
+    <string name="switch_off">Вимкнено</string>
+    <string name="status_tap_to_enable">Натисни, щоб увімкнути</string>
+    <string name="status_starting">Запускається…</string>
+    <string name="status_ticking">Цокає · %1$s · %2$s</string>
+    <string name="header_rhythm">Ритм</string>
+    <string name="header_sound">Звук</string>
+    <string name="header_volume">Гучність: %1$d%%</string>
+    <string name="hint_volume">Загальна гучність - повзунок «Медіа» в налаштуваннях звуку годинника</string>
+    <string name="header_offset">Зсув: %1$s мс</string>
+    <string name="hint_offset">Звук випереджає секундну стрілку - зсувай у плюс, відстає - у мінус</string>
+    <string name="cd_quieter">Тихіше</string>
+    <string name="cd_louder">Гучніше</string>
+    <string name="cd_earlier">Раніше</string>
+    <string name="cd_later">Пізніше</string>
+    <string name="header_battery">Батарея</string>
+    <string name="battery_ok">Без обмежень</string>
+    <string name="battery_ok_sub">Система не приспить цокання</string>
+    <string name="battery_fix">Зняти обмеження</string>
+    <string name="battery_fix_sub">Необов\'язково: цокання працює і без цього</string>
+    <string name="battery_already_ok">Обмежень уже немає</string>
+    <string name="battery_unsupported">Цей годинник не відкриває такого налаштування. Це необов\'язково. Для досвідчених: adb shell dumpsys deviceidle whitelist +%1$s</string>
+    <string name="hint_behaviour">Цокає лише при увімкненому екрані. У режимі AOD, «Не турбувати», «Сон», «Театр», «Без звуку» та під час дзвінка - мовчить.</string>
+    <string name="header_diagnostics">Діагностика</string>
+    <string name="diag_log">Журнал подій</string>
+    <string name="diag_log_sub">Що повідомила система: екран, паузи, помилки</string>
+    <string name="diag_empty">Подій поки немає</string>
+
+    <string name="tile_on">УВІМК</string>
+    <string name="tile_off">ВИМК</string>
+    <string name="tile_settings">Налаштування</string>
+    <string name="tile_cd_turn_off">Вимкнути цокання</string>
+    <string name="tile_cd_turn_on">Увімкнути цокання</string>
+</resources>

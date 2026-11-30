@@ -1,18 +1,18 @@
 """
-Синтез звуков тиканья для TickWatch.
+Synthesizes ticking sounds for TickWatch.
 
-Модель удара механических часов (швейцарский анкерный спуск):
-каждый "тик" - это три микро-щелчка за ~6-8 мс:
-  1) освобождение (импульсный камень бьёт по вилке) - тихий
-  2) импульс (зуб анкерного колеса скользит по палете) - самый громкий
-  3) падение/запирание (зуб падает на запирающую плоскость) - средний
-Каждый микро-щелчок = короткий шумовой импульс + затухающие резонансы корпуса.
-"Тик" и "так" отличаются (разные палеты), поэтому у "так" чуть ниже тон и другие интервалы.
+Model of a mechanical watch beat (Swiss lever escapement):
+every "tick" is three micro-clicks within ~6-8 ms:
+  1) unlocking (impulse jewel hits the pallet fork) - quiet
+  2) impulse (escape wheel tooth slides over the pallet) - loudest
+  3) drop/lock (the tooth drops onto the locking face) - medium
+Each micro-click = a short noise burst + decaying case resonances.
+"Tick" and "tock" differ (different pallets), so the "tock" is slightly lower with other intervals.
 
-Динамик часов почти не воспроизводит < 600 Гц, поэтому "глухость" делается
-срезом верхов (ФНЧ) и смещением резонансов в 1-3 кГц, а не басом.
+A watch speaker barely reproduces < 600 Hz, so "muffled" is made by cutting the highs
+(low-pass) and moving resonances to 1-3 kHz, not with bass.
 
-Запуск: python3 gen_sounds.py <res_raw_dir> <preview_dir>
+Usage: python3 gen_sounds.py <res_raw_dir> <preview_dir>
 """
 import sys
 import os
@@ -57,16 +57,16 @@ def make_beat(p, seed, tock=False):
         n = length - start
         out[start:] += g * sub_click(p, n, rng, pitch)
 
-    # корпус: низкий "тук" (на телефоне/в наушниках добавляет тела, на часах почти не слышен)
+    # case: low "thud" (adds body on a phone/headphones, barely audible on a watch)
     if p.get("body_amp", 0) > 0:
         out += p["body_amp"] * damped_modes([p["body_freq"] * pitch], [p["body_decay"]], [1.0], length, rng)
 
-    # полосовая обработка: ФВЧ убирает гул, ФНЧ даёт "глухость"
+    # band shaping: high-pass removes rumble, low-pass gives the "muffled" character
     hp = butter(2, p["hp"], btype="highpass", fs=SR, output="sos")
     lp = butter(4, p["lp"], btype="lowpass", fs=SR, output="sos")
     out = sosfilt(lp, sosfilt(hp, out))
 
-    # мягкая атака 0.15 мс (без щелчка от DC) и затухание в конце
+    # soft 0.15 ms attack (no DC click) and a fade at the end
     a = int(SR * 0.00015)
     out[:a] *= np.linspace(0, 1, a)
     r = int(SR * 0.008)
@@ -75,7 +75,7 @@ def make_beat(p, seed, tock=False):
 
 
 SOUNDS = {
-    # Heuer: глуховатый, мягкий, "клацающий" - основной вариант
+    # Soft: muffled, gentle, "clacky" - the main synthetic variant
     "heuer": dict(
         freqs=[1650, 2750, 4100, 5600], decays=[6.0, 4.0, 2.5, 1.4], amps=[1.0, 0.8, 0.45, 0.2],
         noise=0.55, noise_decay=0.35,
@@ -84,7 +84,7 @@ SOUNDS = {
         body_amp=0.35, body_freq=780, body_decay=7.0,
         hp=450, lp=4800, length_ms=40,
     ),
-    # Классика: более звонкий и чёткий щелчок
+    # Classic: brighter and crisper click
     "classic": dict(
         freqs=[2300, 3700, 5400, 7600], decays=[4.0, 3.0, 2.0, 1.2], amps=[1.0, 0.75, 0.5, 0.3],
         noise=0.6, noise_decay=0.25,
@@ -93,7 +93,7 @@ SOUNDS = {
         body_amp=0.2, body_freq=900, body_decay=5.0,
         hp=600, lp=9000, length_ms=32,
     ),
-    # Глухой: самый тёмный, как часы под манжетой
+    # Muffled: the darkest, like a watch under a shirt cuff
     "muffled": dict(
         freqs=[1150, 1850, 2700, 3600], decays=[8.0, 5.0, 3.0, 2.0], amps=[1.0, 0.85, 0.4, 0.15],
         noise=0.45, noise_decay=0.5,
@@ -102,7 +102,7 @@ SOUNDS = {
         body_amp=0.5, body_freq=650, body_decay=10.0,
         hp=380, lp=3200, length_ms=48,
     ),
-    # Кварц: одиночный удар шагового мотора + лёгкий "дребезг" ротора
+    # Quartz: a single stepper-motor hit + a slight rotor "rattle"
     "quartz": dict(
         freqs=[1900, 3100, 4600], decays=[5.0, 3.0, 1.8], amps=[1.0, 0.6, 0.3],
         noise=0.5, noise_decay=0.3,
@@ -113,7 +113,7 @@ SOUNDS = {
     ),
 }
 
-TARGET_RMS = 0.12   # одинаковая громкость у всех вариантов
+TARGET_RMS = 0.12   # same loudness for every variant
 PEAK_LIMIT = 0.89   # -1 dBFS
 
 
@@ -140,7 +140,7 @@ def render_preview(tick, tock, bps, seconds):
         if t >= seconds:
             break
         s = tick if k % 2 == 0 else tock
-        # лёгкая вариация громкости ударов у механики (как в реальном ходе)
+        # slight beat-to-beat loudness variation for mechanical rhythms (like a real movement)
         g = 1.0 if bps == 1 else 0.85 + 0.15 * ((k * 2654435761) % 1000) / 1000.0
         i = int(t * SR)
         out[i:i + len(s)] += g * s
@@ -160,7 +160,7 @@ def main():
         wavfile.write(os.path.join(raw_dir, f"tick_{name}_a.wav"), SR, to_int16(tick))
         wavfile.write(os.path.join(raw_dir, f"tick_{name}_b.wav"), SR, to_int16(tock))
 
-        # превью: 5 с по 1 удару/с, пауза, 4 с по 8 ударов/с
+        # preview: 5 s at 1 beat/s, a pause, 4 s at 8 beats/s
         gap = np.zeros(int(SR * 0.6))
         pv = np.concatenate([render_preview(tick, tock, 1, 5.0), gap, render_preview(tick, tock, 8, 4.0)])
         wavfile.write(os.path.join(preview_dir, f"preview_{i + 1}_{titles[name]}.wav"), SR, to_int16(pv))

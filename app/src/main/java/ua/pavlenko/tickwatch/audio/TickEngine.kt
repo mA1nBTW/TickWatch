@@ -11,25 +11,25 @@ import java.util.Arrays
 import kotlin.math.abs
 
 /**
- * Аудио-движок.
+ * Audio engine.
  *
- * Почему не таймер "раз в секунду проиграть звук": таймеры Android дрожат на 5-30 мс
- * и уплывают, а запуск звука каждый раз имеет плавающую задержку. На 8 ударах в секунду
- * это слышно как "хромающий" ритм.
+ * Why not a timer "play a sound once per second": Android timers jitter by 5-30 ms
+ * and drift, and starting a sound each time has a variable latency. At 8 beats per second
+ * that is heard as a "limping" rhythm.
  *
- * Как сделано здесь: один непрерывный поток PCM (AudioTrack, MODE_STREAM). Удары
- * вписываются в поток с точностью до сэмпла (1/48000 с), а AudioTimestamp говорит,
- * в какой реальный момент прозвучит каждый кадр. Ритм задают часы аудиочипа,
- * а не планировщик потоков, поэтому дрожания нет.
+ * What is done here: one continuous PCM stream (AudioTrack, MODE_STREAM). Beats are
+ * written into the stream with sample accuracy (1/48000 s), and AudioTimestamp tells
+ * when each frame is actually heard. The rhythm is set by the audio chip clock,
+ * not by the thread scheduler, so there is no jitter.
  *
- * Поток работает только при включённом экране; при выключении AudioTrack
- * полностью освобождается (усилитель динамика выключается, батарея не тратится).
+ * The stream runs only while the screen is lit; when it goes dark the AudioTrack is
+ * released completely (speaker amplifier off, no battery drain).
  */
 class TickEngine(context: Context) {
 
     private val appContext = context.applicationContext
 
-    /** Одна сессия = один аудио-поток. Флаг свой у каждой, поэтому два потока не пересекутся. */
+    /** One session = one audio thread. Each has its own flag, so two threads never overlap. */
     private class Session {
         @Volatile var active = true
         lateinit var thread: Thread
@@ -38,7 +38,7 @@ class TickEngine(context: Context) {
     @Volatile private var config: TickConfig? = null
     private var session: Session? = null
 
-    /** Вызывается из аудио-потока при фатальной ошибке вывода звука. */
+    /** Called from the audio thread on a fatal audio output error. */
     @Volatile var onError: ((Throwable) -> Unit)? = null
 
     val isRunning: Boolean
@@ -58,7 +58,7 @@ class TickEngine(context: Context) {
         s.thread.start()
     }
 
-    /** Останавливает поток. Последний удар доигрывается (до ~50 мс), без щелчка. */
+    /** Stops the thread. The last beat finishes playing (up to ~50 ms), without a click. */
     @Synchronized
     fun stop() {
         val s = session ?: return
@@ -102,8 +102,8 @@ class TickEngine(context: Context) {
         val minBuf = AudioTrack.getMinBufferSize(
             SoundBank.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
-        // ~100 мс буфера: запас на случай, если поток на миг не получит CPU.
-        // На точность это не влияет - время каждого кадра известно из AudioTimestamp.
+        // ~100 ms of buffer: headroom in case the thread briefly does not get the CPU.
+        // Accuracy is unaffected - the time of every frame is known from AudioTimestamp.
         val bufBytes = maxOf(minBuf * 2, SoundBank.SAMPLE_RATE / 10 * BYTES_PER_FRAME)
         val track = AudioTrack.Builder()
             .setAudioAttributes(TickAudio.attributes)
@@ -121,7 +121,7 @@ class TickEngine(context: Context) {
 
     private fun stream(track: AudioTrack, session: Session) {
         val sr = SoundBank.SAMPLE_RATE
-        val chunk = sr / 100                       // блок 10 мс
+        val chunk = sr / 100                       // 10 ms block
         val mix = FloatArray(chunk)
         val pcm = ShortArray(chunk)
         val voices = ArrayList<Voice>(8)
@@ -152,7 +152,7 @@ class TickEngine(context: Context) {
         track.play()
 
         while (session.active || voices.isNotEmpty()) {
-            // 1. Подхватить изменения настроек на лету
+            // 1. Pick up settings changes on the fly
             val c = config
             if (c != null && c !== cfg) {
                 if (c.rhythm != cfg.rhythm || c.offsetMs != cfg.offsetMs) {
@@ -163,14 +163,14 @@ class TickEngine(context: Context) {
                 cfg = c
             }
 
-            // 2. Привязка "аудио-кадр -> реальное время"
+            // 2. Mapping "audio frame -> real time"
             val now = System.nanoTime()
             val tsDue = clockState == CLOCK_NONE || now - lastTimestampTry > CLOCK_REFRESH_NS
             if (tsDue) {
                 lastTimestampTry = now
-                // Стенные часы читаются с точностью 1 мс; мелкие колебания игнорируем,
-                // чтобы интервалы между ударами были идеально ровными. Реальный перевод
-                // часов (синхронизация времени) больше 3 мс - его принимаем.
+                // The wall clock is read with 1 ms resolution; small fluctuations are ignored
+                // so the intervals between beats stay perfectly even. A real clock change
+                // (time sync) above 3 ms is accepted.
                 val wm = wallMinusMonoNs()
                 if (abs(wm - wallMinusMono) > WALL_JITTER_NS) wallMinusMono = wm
 
@@ -178,10 +178,10 @@ class TickEngine(context: Context) {
                     clock.update(ts.framePosition, ts.nanoTime, wallMinusMono)
                     clockState = CLOCK_TIMESTAMP
                 } else if (clockState != CLOCK_TIMESTAMP) {
-                    // Запасной путь, если устройство не отдаёт timestamp: позиция
-                    // воспроизведения без учёта задержки железа (её компенсирует "Сдвиг").
-                    // Якорь ставим редко: позиция обновляется рывками, а между якорями
-                    // время и так идёт ровно по счётчику кадров.
+                    // Fallback if the device gives no timestamp: playback position
+                    // without hardware latency (compensated by the "Offset" setting).
+                    // The anchor is set rarely: the position updates in jumps, and between
+                    // anchors time advances evenly with the frame counter anyway.
                     val waitedEnough = now - startedAt > TIMESTAMP_WAIT_NS
                     val anchorDue = clockState == CLOCK_NONE || now - lastFallbackAnchor > FALLBACK_REANCHOR_NS
                     if (waitedEnough && anchorDue) {
@@ -193,13 +193,13 @@ class TickEngine(context: Context) {
                 }
             }
 
-            // 3. Запланировать удары, попадающие в этот блок
+            // 3. Schedule the beats that fall into this block
             Arrays.fill(mix, 0f)
             if (session.active && clockState != CLOCK_NONE) {
                 scheduler.collect(clock, written, written + chunk, sink)
             }
 
-            // 4. Смешать активные удары. pos < 0 - удар начнётся внутри блока через -pos кадров.
+            // 4. Mix active beats. pos < 0 - the beat starts inside the block after -pos frames.
             val iter = voices.iterator()
             while (iter.hasNext()) {
                 val v = iter.next()
@@ -215,13 +215,13 @@ class TickEngine(context: Context) {
                 if (p >= smp.size) iter.remove()
             }
 
-            // 5. Громкость + перевод в 16 бит с ограничением
+            // 5. Volume + conversion to 16 bit with clipping
             for (i in 0 until chunk) {
                 val x = (mix[i] * gain).coerceIn(-1f, 1f)
                 pcm[i] = (x * 32767f).toInt().toShort()
             }
 
-            // 6. Блокирующая запись: темп цикла задают часы аудиочипа
+            // 6. Blocking write: the loop pace is set by the audio chip clock
             var off = 0
             while (off < chunk) {
                 val n = track.write(pcm, off, chunk - off, AudioTrack.WRITE_BLOCKING)

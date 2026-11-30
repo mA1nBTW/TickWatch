@@ -20,6 +20,7 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
+import ua.pavlenko.tickwatch.R
 import ua.pavlenko.tickwatch.data.TickSettings
 import ua.pavlenko.tickwatch.service.TickController
 import ua.pavlenko.tickwatch.service.TickReason
@@ -28,8 +29,8 @@ import ua.pavlenko.tickwatch.ui.MainActivity
 import ua.pavlenko.tickwatch.ui.ToggleActivity
 
 /**
- * Плитка: большая кнопка ВКЛ/ВЫКЛ + текущий режим + кнопка "Настройки".
- * Кнопка открывает невидимую ToggleActivity (см. её комментарий).
+ * Tile: a big ON/OFF button, the current mode and a "Settings" chip.
+ * The button opens the invisible ToggleActivity (see its comment).
  */
 class TickTileService : TileService() {
 
@@ -54,9 +55,9 @@ class TickTileService : TileService() {
         val reason = TickStatus.current.reason
 
         val subtitle = when {
-            !on -> "Выключено"
-            reason.isPause -> reason.text
-            else -> "${cfg.rhythm.short} · ${cfg.sound.title}"
+            !on -> context.getString(TickReason.OFF.text)
+            reason.isPause -> context.getString(reason.text)
+            else -> "${context.getString(cfg.rhythm.title)} · ${context.getString(cfg.sound.title)}"
         }
 
         val toggle = ModifiersBuilders.Clickable.Builder()
@@ -69,17 +70,17 @@ class TickTileService : TileService() {
             .build()
 
         val button = Button.Builder(context, toggle)
-            .setTextContent(if (on) "ВКЛ" else "ВЫКЛ")
+            .setTextContent(context.getString(if (on) R.string.tile_on else R.string.tile_off))
             .setSize(ButtonDefaults.LARGE_SIZE)
             .setButtonColors(
                 if (on) ButtonColors(GOLD, DARK) else ButtonColors(GREY, LIGHT)
             )
-            .setContentDescription(if (on) "Выключить тиканье" else "Включить тиканье")
+            .setContentDescription(context.getString(if (on) R.string.tile_cd_turn_off else R.string.tile_cd_turn_on))
             .build()
 
         return PrimaryLayout.Builder(device)
             .setPrimaryLabelTextContent(
-                Text.Builder(context, "Тиканье")
+                Text.Builder(context, context.getString(R.string.tile_label))
                     .setTypography(Typography.TYPOGRAPHY_CAPTION1)
                     .setColor(argb(GOLD))
                     .build()
@@ -92,7 +93,7 @@ class TickTileService : TileService() {
                     .build()
             )
             .setPrimaryChipContent(
-                CompactChip.Builder(context, "Настройки", openSettings, device).build()
+                CompactChip.Builder(context, context.getString(R.string.tile_settings), openSettings, device).build()
             )
             .build()
     }
@@ -116,7 +117,7 @@ class TickTileService : TileService() {
         private const val GREY = 0xFF303030.toInt()
         private const val LIGHT = 0xFFD0D0D0.toInt()
 
-        /** Подпись состояния, видимого на плитке: перерисовываем, только если она изменилась. */
+        /** Signature of what the tile shows: re-render only when it changes. */
         fun signature(context: Context): String {
             val on = TickController.isOn(context)
             val cfg = TickSettings(context).config()

@@ -13,11 +13,11 @@ import android.provider.Settings
 import android.util.Log
 
 /**
- * Следит за режимами, в которых часы должны молчать:
- *  - «Не беспокоить» (на Galaxy Watch его же включает режим «Сон»);
- *  - режим звука «Без звука» (Mute). Режим «Вибрация» тиканье НЕ глушит;
- *  - «Театр» и «Сон» через системные флаги Wear OS - если прошивка их выставляет;
- *  - звонок или входящий вызов на часах.
+ * Watches the modes in which the watch must stay silent:
+ *  - Do Not Disturb (Galaxy Watch Bedtime mode turns it on as well);
+ *  - sound mode "Mute". "Vibrate" does NOT silence ticking;
+ *  - Theater and Bedtime via Wear OS global flags, if the firmware sets them;
+ *  - a call or an incoming call on the watch.
  */
 class SilenceMonitor(private val context: Context, private val onChange: () -> Unit) {
 
@@ -86,7 +86,7 @@ class SilenceMonitor(private val context: Context, private val onChange: () -> U
     private fun readGlobal(key: String): Int = try {
         Settings.Global.getInt(context.contentResolver, key, 0)
     } catch (e: Exception) {
-        // Скрытые ключи могут быть недоступны на некоторых прошивках - тогда просто не учитываем
+        // Hidden keys may be unreadable on some firmware - then they are simply ignored
         0
     }
 
@@ -98,9 +98,8 @@ class SilenceMonitor(private val context: Context, private val onChange: () -> U
 }
 
 /**
- * Регистрация приёмника системных broadcast'ов. Эти события защищены системой
- * (подделать их другое приложение не может), поэтому RECEIVER_EXPORTED безопасен
- * и гарантирует доставку на всех версиях.
+ * Registers a receiver for system broadcasts. These broadcasts are protected (other apps
+ * cannot send them), so RECEIVER_EXPORTED is safe and guarantees delivery on all versions.
  */
 fun registerSystemReceiver(context: Context, receiver: BroadcastReceiver, filter: IntentFilter) {
     if (android.os.Build.VERSION.SDK_INT >= 33) {

@@ -7,9 +7,9 @@ import ua.pavlenko.tickwatch.R
 import ua.pavlenko.tickwatch.service.TickController
 
 /**
- * Невидимая activity для кнопки на плитке.
- * Запускать foreground-сервис можно только из "переднего плана", поэтому плитка
- * открывает эту activity: она переключает тиканье и сразу закрывается.
+ * Invisible activity behind the tile button.
+ * A foreground service may only be started from the foreground, so the tile opens this
+ * activity: it toggles ticking and closes immediately.
  */
 class ToggleActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

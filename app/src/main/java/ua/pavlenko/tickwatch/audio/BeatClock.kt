@@ -1,16 +1,16 @@
 package ua.pavlenko.tickwatch.audio
 
 /**
- * Чистая математика времени (без Android), покрыта юнит-тестами.
+ * Pure time math (no Android), covered by unit tests.
  *
- * Удары нумеруются от эпохи Unix: удар k приходится на время
- *   floor(k / bps) секунд + (k mod bps) / bps секунды.
- * Поэтому каждый bps-й удар ровно совпадает с началом секунды - с шагом секундной стрелки.
+ * Beats are numbered from the Unix epoch: beat k happens at
+ *   floor(k / bps) seconds + (k mod bps) / bps seconds.
+ * So every bps-th beat lands exactly on the start of a second - on the second hand step.
  */
 object BeatClock {
     const val NS_PER_SEC = 1_000_000_000L
 
-    /** Время удара k по стенным часам, нс от эпохи. Без переполнения Long до ~2262 года. */
+    /** Wall-clock time of beat k, ns since the epoch. No Long overflow until ~2262. */
     fun beatTimeNs(k: Long, bps: Int): Long {
         val b = bps.toLong()
         val sec = Math.floorDiv(k, b)
@@ -18,13 +18,13 @@ object BeatClock {
         return sec * NS_PER_SEC + j * NS_PER_SEC / b
     }
 
-    /** Наименьший k, для которого beatTimeNs(k) >= tNs. */
+    /** The smallest k for which beatTimeNs(k) >= tNs. */
     fun firstBeatAtOrAfter(tNs: Long, bps: Int): Long {
         val b = bps.toLong()
         val sec = Math.floorDiv(tNs, NS_PER_SEC)
         val rem = tNs - sec * NS_PER_SEC                 // 0 until 1e9
         var k = sec * b + (rem * b + NS_PER_SEC - 1) / NS_PER_SEC
-        // Подстраховка от округлений в beatTimeNs
+        // Guard against rounding in beatTimeNs
         while (beatTimeNs(k, bps) < tNs) k++
         while (beatTimeNs(k - 1, bps) >= tNs) k--
         return k
@@ -32,8 +32,8 @@ object BeatClock {
 }
 
 /**
- * Линейное соответствие "номер аудио-кадра" <-> "время по стенным часам".
- * Строится из AudioTimestamp: кадр [anchorFrame] реально звучит в момент [anchorWallNs].
+ * Linear mapping "audio frame index" <-> "wall-clock time".
+ * Built from an AudioTimestamp: frame [anchorFrame] is actually heard at [anchorWallNs].
  */
 class FrameClock(private val sampleRate: Int) {
     var anchorFrame = 0L
@@ -44,7 +44,7 @@ class FrameClock(private val sampleRate: Int) {
     var isValid = false
         private set
 
-    /** Жёстко поставить привязку. */
+    /** Set the anchor hard. */
     fun set(frame: Long, monoNs: Long, wallMinusMonoNs: Long) {
         anchorFrame = frame
         anchorWallNs = monoNs + wallMinusMonoNs
@@ -52,10 +52,10 @@ class FrameClock(private val sampleRate: Int) {
     }
 
     /**
-     * Мягкое обновление по новому измерению (как PLL): мелкую ошибку (шум измерения,
-     * дрейф кварца аудиочипа) подтягиваем на 1/[SLEW_DIV] за раз, чтобы интервалы
-     * между ударами оставались идеально ровными. Большую ошибку (опустошение буфера,
-     * переход с запасного режима, перевод часов) исправляем сразу.
+     * Soft update from a new measurement (like a PLL): small errors (measurement noise,
+     * audio-chip crystal drift) are pulled in by 1/[SLEW_DIV] per update, so the intervals
+     * between beats stay perfectly even. Large errors (buffer underrun, switching from the
+     * fallback mode, a clock change) are corrected at once.
      */
     fun update(frame: Long, monoNs: Long, wallMinusMonoNs: Long) {
         val measured = monoNs + wallMinusMonoNs
@@ -69,14 +69,14 @@ class FrameClock(private val sampleRate: Int) {
         anchorWallNs = if (err > HARD_RESET_NS || err < -HARD_RESET_NS) measured else predicted + err / SLEW_DIV
     }
 
-    /** Кадр, который прозвучит в момент wallNs. */
+    /** The frame that will be heard at wallNs. */
     fun frameAt(wallNs: Long): Long {
-        // Ограничиваем разницу ±1000 с, чтобы умножение не переполнилось при скачке часов
+        // Clamp the difference to ±1000 s so the multiplication cannot overflow on a clock jump
         val d = (wallNs - anchorWallNs).coerceIn(-MAX_SPAN_NS, MAX_SPAN_NS)
         return anchorFrame + Math.floorDiv(d * sampleRate, BeatClock.NS_PER_SEC)
     }
 
-    /** Момент, когда прозвучит кадр frame. */
+    /** The moment frame will be heard. */
     fun wallAt(frame: Long): Long {
         val d = (frame - anchorFrame).coerceIn(-MAX_SPAN_FRAMES, MAX_SPAN_FRAMES)
         return anchorWallNs + d * BeatClock.NS_PER_SEC / sampleRate
@@ -90,23 +90,23 @@ class FrameClock(private val sampleRate: Int) {
     }
 }
 
-/** Получатель запланированных ударов. */
+/** Receiver of scheduled beats. */
 fun interface BeatSink {
-    /** @param beatIndex номер удара k; @param offsetInChunk смещение в кадрах внутри текущего блока */
+    /** @param beatIndex beat number k; @param offsetInChunk offset in frames within the current block */
     fun onBeat(beatIndex: Long, offsetInChunk: Int)
 }
 
 /**
- * Решает, какие удары попадают в очередной блок аудио-кадров [chunkStart, chunkEnd).
- * Помнит номер следующего удара, поэтому ни один удар не проигрывается дважды,
- * а при скачке системного времени (синхронизация NTP) аккуратно пересинхронизируется.
+ * Decides which beats fall into the next block of audio frames [chunkStart, chunkEnd).
+ * Remembers the next beat number, so no beat is ever played twice, and resyncs
+ * gracefully when the system clock jumps (NTP sync).
  */
 class BeatScheduler(private val sampleRate: Int) {
     private var bps = 1
     private var offsetNs = 0L
     private var nextBeat = UNSET
 
-    /** Небольшое опоздание (поток проснулся позже) - играем удар сразу, а не теряем. */
+    /** Slightly late (the thread woke up late) - play the beat right away instead of losing it. */
     private val lateToleranceFrames = sampleRate * 15L / 1000
 
     fun configure(beatsPerSecond: Int, offsetMs: Int) {
@@ -128,7 +128,7 @@ class BeatScheduler(private val sampleRate: Int) {
         while (guard++ < MAX_ITERATIONS) {
             val f = clock.frameAt(BeatClock.beatTimeNs(nextBeat, bps) + offsetNs)
             if (f >= chunkEnd) {
-                // Часы перевели назад: следующий удар "уехал" далеко в будущее
+                // Clock moved back: the next beat is now far in the future
                 if (f > chunkEnd + 2L * sampleRate) {
                     resync(clock, chunkStart)
                     continue
@@ -139,11 +139,11 @@ class BeatScheduler(private val sampleRate: Int) {
                 f >= chunkStart -> sink.onBeat(nextBeat, (f - chunkStart).toInt())
                 f >= chunkStart - lateToleranceFrames -> sink.onBeat(nextBeat, 0)
                 f < chunkStart - sampleRate -> {
-                    // Часы перевели вперёд: не "догоняем" пропущенные удары
+                    // Clock moved forward: do not "catch up" with missed beats
                     resync(clock, chunkStart)
                     continue
                 }
-                // Иначе удар безнадёжно опоздал (>15 мс) - молча пропускаем
+                // Otherwise the beat is hopelessly late (>15 ms) - skip it silently
             }
             nextBeat++
         }
@@ -159,16 +159,16 @@ class BeatScheduler(private val sampleRate: Int) {
     }
 }
 
-/** Живость хода: вариации ударов (без Android, покрыто тестами). */
+/** A living movement: per-beat variation (no Android, covered by tests). */
 object BeatVariation {
-    /** Повторяемый псевдослучайный выбор варианта сэмпла для удара k. */
+    /** Repeatable pseudo-random choice of the sample variant for beat k. */
     fun variantIndex(beatIndex: Long, count: Int): Int {
         if (count <= 1) return 0
         val h = (beatIndex * -7046029254386353131L) ushr 33
         return (h % count).toInt()
     }
 
-    /** Псевдослучайная, но повторяемая вариация громкости ударов механики (±7%). */
+    /** Pseudo-random but repeatable loudness variation of mechanical beats (±7%). */
     fun beatGain(beatIndex: Long, bps: Int): Float {
         if (bps == 1) return 1f
         val h = (beatIndex * 2654435761L) ushr 16

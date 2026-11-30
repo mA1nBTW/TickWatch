@@ -47,7 +47,7 @@ class BeatClockTest {
         assertEquals(49_000L, c.frameAt(wall))
     }
 
-    /** Симуляция: 60 с при 8 уд/с, блоки по 10 мс - каждый удар ровно один раз и точно в срок. */
+    /** Simulation: 60 s at 8 beats/s, 10 ms blocks - every beat exactly once and exactly on time. */
     @Test
     fun schedulerEmitsEveryBeatOnceAtExactFrame() {
         val sr = 48_000
@@ -83,7 +83,7 @@ class BeatClockTest {
             sched.collect(clock, written, written + 480) { _, _ -> count++ }
             written += 480
         }
-        // Часы перевели на час вперёд: не должно быть шквала "догоняющих" ударов
+        // Clock moved an hour forward: no burst of "catch-up" beats
         clock.set(written, 0, 1_000L * ns + 3600L * ns)
         var after = 0
         repeat(300) {
@@ -91,7 +91,7 @@ class BeatClockTest {
             written += 480
         }
         assertTrue("after jump: $after", after in 2..4)
-        // И на час назад
+        // And an hour back
         clock.set(written, 0, 1_000L * ns)
         var back = 0
         repeat(300) {
@@ -103,9 +103,9 @@ class BeatClockTest {
     }
 
     /**
-     * Реалистичный режим: часы аудиочипа спешат на 80 ppm, привязку обновляем каждые
-     * 200 мс с шумом timestamp ±40 мкс. Интервалы между ударами 8 уд/с должны быть
-     * 6000 кадров ±3 (±0.06 мс), удары не теряются и не дублируются.
+     * Realistic mode: the audio chip clock runs 80 ppm fast, the anchor is updated every
+     * 200 ms with ±40 µs timestamp noise. Intervals at 8 beats/s must be 6000 frames ±3
+     * (±0.06 ms), with no lost or duplicated beats.
      */
     @Test
     fun schedulerStableUnderReanchoring() {
@@ -137,7 +137,7 @@ class BeatClockTest {
         assertTrue(beats.size in 955..962)
     }
 
-    /** Варианты сэмпла используются примерно поровну и не залипают на одном. */
+    /** Sample variants are used about equally and never get stuck on one. */
     @Test
     fun variantsAreSpreadEvenly() {
         val counts = IntArray(3)

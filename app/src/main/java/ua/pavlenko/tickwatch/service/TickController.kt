@@ -6,32 +6,32 @@ import android.os.SystemClock
 import android.util.Log
 import ua.pavlenko.tickwatch.data.TickSettings
 
-/** Единая точка включения/выключения для приложения и плитки. */
+/** Single entry point for turning ticking on/off from the app and the tile. */
 object TickController {
     private const val TAG = "TickController"
     private const val START_GRACE_MS = 3_000L
 
-    /** Когда последний раз просили запустить сервис (он стартует асинхронно). */
+    /** When the service was last asked to start (it starts asynchronously). */
     @Volatile private var lastStartRequestAt = 0L
 
     private fun startPending(): Boolean =
         SystemClock.elapsedRealtime() - lastStartRequestAt < START_GRACE_MS
 
-    /** Включено ли тиканье по факту (сервис работает или вот-вот запустится). */
+    /** Whether ticking is actually on (service running or about to start). */
     fun isOn(context: Context): Boolean =
         TickStatus.current.serviceRunning || (TickSettings(context).enabled && startPending())
 
     /**
-     * Флаг "включено" хранится на диске, а сервис после перезагрузки часов не запускается
-     * (автозапуска нет). Чтобы плитка и экран не показывали "ВКЛ", когда часы молчат,
-     * приводим флаг в соответствие с реальностью.
+     * The "enabled" flag is persisted, but the service does not start after a reboot
+     * (no autostart by design). So the tile and the app never show ON while the watch is
+     * silent, the flag is brought in line with reality.
      */
     fun syncState(context: Context) {
         val s = TickSettings(context)
         if (s.enabled && !TickStatus.current.serviceRunning && !startPending()) s.enabled = false
     }
 
-    /** @return true, если итоговое состояние совпадает с запрошенным. */
+    /** @return true if the resulting state matches the requested one. */
     fun setEnabled(context: Context, on: Boolean): Boolean {
         val s = TickSettings(context)
         val intent = Intent(context, TickService::class.java)
@@ -53,7 +53,7 @@ object TickController {
         }
     }
 
-    /** @return новое состояние (true = включено). */
+    /** @return the new state (true = on). */
     fun toggle(context: Context): Boolean {
         val target = !isOn(context)
         val ok = setEnabled(context, target)

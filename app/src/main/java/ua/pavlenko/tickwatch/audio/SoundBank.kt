@@ -9,7 +9,7 @@ import android.media.AudioTrack
 import android.util.Log
 import ua.pavlenko.tickwatch.data.TickSound
 
-/** Кэш декодированных сэмплов (float, моно, 48 кГц). */
+/** Cache of decoded samples (float, mono, 48 kHz). */
 object SoundBank {
     const val SAMPLE_RATE = 48_000
     private const val TAG = "SoundBank"
@@ -26,16 +26,16 @@ object SoundBank {
         }
     }
 
-    /** Все варианты "тика" и "така" звука. Пустые (не загрузившиеся) отбрасываются. */
+    /** All "tick" and "tock" variants of a sound. Empty (failed to load) ones are dropped. */
     fun load(context: Context, sound: TickSound): TickSamples = TickSamples(
         sound.ticks.map { get(context, it) }.filter { it.isNotEmpty() },
         sound.tocks.map { get(context, it) }.filter { it.isNotEmpty() },
     )
 }
 
-/** Наборы сэмплов для чётных ("тик") и нечётных ("так") ударов. */
+/** Sample sets for even ("tick") and odd ("tock") beats. */
 class TickSamples(private val ticks: List<FloatArray>, private val tocks: List<FloatArray>) {
-    /** Сэмпл для удара k: чётность выбирает группу, хэш - вариант внутри группы. */
+    /** Sample for beat k: parity picks the group, a hash picks the variant within it. */
     fun forBeat(k: Long): FloatArray? {
         val group = if (k and 1L == 0L) ticks else tocks.ifEmpty { ticks }
         if (group.isEmpty()) return null
@@ -43,11 +43,11 @@ class TickSamples(private val ticks: List<FloatArray>, private val tocks: List<F
     }
 }
 
-/** Общие параметры вывода звука для движка и предпрослушки. */
+/** Shared audio output parameters for the engine and the preview. */
 object TickAudio {
     /**
-     * USAGE_MEDIA: громкость = ползунок "Медиа" на часах, тиканье не глушится в режиме "Вибрация".
-     * Аудиофокус НЕ запрашиваем - иначе тиканье ставило бы на паузу музыку и подкасты.
+     * USAGE_MEDIA: loudness follows the watch "Media" volume; ticking is not silenced in "Vibrate".
+     * Audio focus is NOT requested - otherwise ticking would pause music and podcasts.
      */
     val attributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -60,7 +60,7 @@ object TickAudio {
         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
         .build()
 
-    /** Тиканье всегда идёт из динамика часов, даже если подключены Bluetooth-наушники. */
+    /** Ticking always plays from the watch speaker, even with Bluetooth headphones connected. */
     fun routeToSpeaker(context: Context, track: AudioTrack) {
         val am = context.getSystemService(AudioManager::class.java) ?: return
         am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)

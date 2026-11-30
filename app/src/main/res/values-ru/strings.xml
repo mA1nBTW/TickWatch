@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Тиканье</string>
+    <string name="tile_label">Тиканье</string>
+
+    <string name="channel_name">Тиканье</string>
+    <string name="channel_description">Постоянное уведомление, пока тиканье включено</string>
+    <string name="notification_title">Тиканье включено</string>
+    <string name="notification_text">Тикает, когда экран включён</string>
+    <string name="action_turn_off">Выключить</string>
+
+    <string name="toast_on">Тиканье включено</string>
+    <string name="toast_off">Тиканье выключено</string>
+    <string name="toast_failed">Не удалось включить тиканье</string>
+
+    <string name="reason_off">Выключено</string>
+    <string name="reason_playing">Тикает</string>
+    <string name="reason_screen_off">Ждёт включения экрана</string>
+    <string name="reason_dnd">Пауза: «Не беспокоить»</string>
+    <string name="reason_mute">Пауза: режим «Без звука»</string>
+    <string name="reason_theater">Пауза: режим «Театр»</string>
+    <string name="reason_bedtime">Пауза: режим «Сон»</string>
+    <string name="reason_call">Пауза: звонок</string>
+    <string name="reason_error">Ошибка вывода звука</string>
+
+    <string name="rhythm_1">1 удар/с</string>
+    <string name="rhythm_1_sub">Синхронно с секундной стрелкой</string>
+    <string name="rhythm_5">5 ударов/с</string>
+    <string name="rhythm_5_sub">Механика, 18 000 пк/ч</string>
+    <string name="rhythm_6">6 ударов/с</string>
+    <string name="rhythm_6_sub">Механика, 21 600 пк/ч</string>
+    <string name="rhythm_8">8 ударов/с</string>
+    <string name="rhythm_8_sub">Механика, 28 800 пк/ч</string>
+
+    <string name="sound_auto">Автоматик</string>
+    <string name="sound_auto_sub">Настоящие механические часы, чёткий</string>
+    <string name="sound_auto_soft">Автоматик, мягкий</string>
+    <string name="sound_steel">Сталь</string>
+    <string name="sound_steel_sub">Другие настоящие часы, звонче</string>
+    <string name="sound_steel_soft">Сталь, мягкий</string>
+    <string name="sound_vintage">Винтаж</string>
+    <string name="sound_vintage_sub">Настоящий часовой механизм</string>
+    <string name="sound_vintage_soft">Винтаж, мягкий</string>
+    <string name="sound_soft_sub">Та же запись, мягче</string>
+    <string name="sound_synth_soft">Синтез: мягкий</string>
+    <string name="sound_synth_classic">Синтез: классика</string>
+    <string name="sound_synth_muffled">Синтез: глухой</string>
+    <string name="sound_synth_quartz">Синтез: кварц</string>
+    <string name="sound_synth_sub">Синтезированный</string>
+
+    <string name="header_ticking">Тиканье</string>
+    <string name="switch_on">Включено</string>
+    <string name="switch_off">Выключено</string>
+    <string name="status_tap_to_enable">Нажми, чтобы включить</string>
+    <string name="status_starting">Запускается…</string>
+    <string name="status_ticking">Тикает · %1$s · %2$s</string>
+    <string name="header_rhythm">Ритм</string>
+    <string name="header_sound">Звук</string>
+    <string name="header_volume">Громкость: %1$d%%</string>
+    <string name="hint_volume">Общая громкость - ползунок «Медиа» в настройках звука часов</string>
+    <string name="header_offset">Сдвиг: %1$s мс</string>
+    <string name="hint_offset">Звук опережает секундную стрелку - сдвигай в плюс, отстаёт - в минус</string>
+    <string name="cd_quieter">Тише</string>
+    <string name="cd_louder">Громче</string>
+    <string name="cd_earlier">Раньше</string>
+    <string name="cd_later">Позже</string>
+    <string name="header_battery">Батарея</string>
+    <string name="battery_ok">Без ограничений</string>
+    <string name="battery_ok_sub">Система не усыпит тиканье</string>
+    <string name="battery_fix">Снять ограничения</string>
+    <string name="battery_fix_sub">Необязательно: тиканье работает и без этого</string>
+    <string name="battery_already_ok">Ограничений уже нет</string>
+    <string name="battery_unsupported">Эти часы не дают открыть такую настройку. Это необязательно. Для продвинутых: adb shell dumpsys deviceidle whitelist +%1$s</string>
+    <string name="hint_behaviour">Тикает только при включённом экране. В режиме AOD, «Не беспокоить», «Сон», «Театр», «Без звука» и во время звонка - молчит.</string>
+    <string name="header_diagnostics">Диагностика</string>
+    <string name="diag_log">Журнал событий</string>
+    <string name="diag_log_sub">Что сообщила система: экран, паузы, ошибки</string>
+    <string name="diag_empty">Событий пока нет</string>
+
+    <string name="tile_on">ВКЛ</string>
+    <string name="tile_off">ВЫКЛ</string>
+    <string name="tile_settings">Настройки</string>
+    <string name="tile_cd_turn_off">Выключить тиканье</string>
+    <string name="tile_cd_turn_on">Включить тиканье</string>
+</resources>

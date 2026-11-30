@@ -8,9 +8,9 @@ import ua.pavlenko.tickwatch.service.TickStatus
 import ua.pavlenko.tickwatch.tile.TickTileService
 
 /**
- * Держит плитку в актуальном состоянии. Обновление запрашиваем только когда меняется
- * то, что на ней видно (вкл/выкл, ритм, звук, причина паузы), а не на каждое
- * включение экрана - иначе система начнёт троттлить обновления.
+ * Keeps the tile up to date. An update is requested only when something visible on it
+ * changes (on/off, rhythm, sound, pause reason), not on every screen wake - otherwise
+ * the system starts throttling tile updates.
  */
 class TickApp : Application() {
 
@@ -18,7 +18,7 @@ class TickApp : Application() {
 
     private val statusListener: (TickState) -> Unit = { refreshTile() }
 
-    // SharedPreferences хранит слушателей по слабой ссылке - держим поле
+    // SharedPreferences holds listeners weakly - keep a strong reference in a field
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshTile() }
 
     override fun onCreate() {

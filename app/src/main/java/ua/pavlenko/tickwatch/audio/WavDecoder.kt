@@ -4,14 +4,14 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Минимальный декодер WAV (без Android, покрыт тестами).
- * Понимает PCM 8/16/24/32 бит и float 32 бит, моно и стерео (сводится в моно).
- * Если частота файла отличается от нужной - линейный ресемплинг.
- * Это позволяет потом просто подложить в res/raw свою запись тиканья.
+ * Minimal WAV decoder (no Android, covered by tests).
+ * Handles PCM 8/16/24/32-bit and 32-bit float, mono and stereo (downmixed to mono).
+ * If the file sample rate differs from the target - linear resampling.
+ * This makes it possible to simply drop your own ticking recording into res/raw.
  */
 object WavDecoder {
 
-    /** Ограничение длины одного удара: длиннее секунды - точно не тик. */
+    /** Length limit for one beat: longer than a second is certainly not a tick. */
     private const val MAX_SECONDS = 1.0
 
     fun decode(bytes: ByteArray, targetRate: Int): FloatArray {
@@ -37,7 +37,7 @@ object WavDecoder {
                     rate = buf.getInt(body + 4)
                     bits = buf.getShort(body + 14).toInt()
                     if (format == 0xFFFE && size >= 26) {
-                        // WAVE_FORMAT_EXTENSIBLE: настоящий формат в первых 2 байтах SubFormat GUID
+                        // WAVE_FORMAT_EXTENSIBLE: the real format is in the first 2 bytes of the SubFormat GUID
                         format = buf.getShort(body + 24).toInt() and 0xFFFF
                     }
                 }
@@ -47,7 +47,7 @@ object WavDecoder {
                 }
             }
             if (dataOffset >= 0 && format >= 0) break
-            pos = body + size + (size and 1) // чанки выровнены по 2 байта
+            pos = body + size + (size and 1) // chunks are 2-byte aligned
         }
         require(format == 1 || format == 3) { "Unsupported WAV format $format" }
         require(channels in 1..8 && rate > 0 && dataOffset >= 0) { "Broken WAV header" }

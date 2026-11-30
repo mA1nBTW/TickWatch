@@ -1,12 +1,14 @@
-# Сборка APK на серверах GitHub - Android Studio не нужна.
-# Запускается при каждом изменении в репозитории или вручную (Actions → Build APK → Run workflow).
-# Готовый файл: страница запуска → раздел Artifacts → TickWatch-apk.
-# Android SDK на раннерах GitHub уже установлен, недостающие компоненты Gradle докачает сам.
+# Builds TickWatch on GitHub's servers - no Android Studio needed.
+# Runs on every push and manually (Actions -> Build APK -> Run workflow).
+# Every successful build on main is published as a GitHub Release with a ready-to-install .apk.
 name: Build APK
 
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,13 +25,27 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests + build
+      - name: Unit tests + release build
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest assembleDebug --stacktrace
+          ./gradlew testReleaseUnitTest assembleRelease --stacktrace
 
-      - name: Upload APK
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk "TickWatch-1.1.${{ github.run_number }}.apk"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TickWatch-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: TickWatch-*.apk
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.${{ github.run_number }}
+          name: TickWatch 1.1.${{ github.run_number }}
+          body: |
+            Download the `.apk` below and install it on your Wear OS watch (see README).
+            Built from ${{ github.sha }}.
+          files: TickWatch-*.apk

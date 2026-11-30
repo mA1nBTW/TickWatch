@@ -2,72 +2,100 @@ package ua.pavlenko.tickwatch.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import ua.pavlenko.tickwatch.R
 
-/** Ритм тиканья: сколько ударов в секунду. */
-enum class Rhythm(val beatsPerSecond: Int, val title: String, val subtitle: String, val short: String) {
-    QUARTZ(1, "1 удар/с", "Синхронно с секундной стрелкой", "1 уд/с"),
-    MECH_5(5, "5 ударов/с", "Механика, 18 000 пк/ч, как в записи", "5 уд/с"),
-    MECH_6(6, "6 ударов/с", "Механика, 21 600 пк/ч", "6 уд/с"),
-    MECH_8(8, "8 ударов/с", "Механика, 28 800 пк/ч", "8 уд/с");
+/** Ticking rhythm: beats per second. */
+enum class Rhythm(val beatsPerSecond: Int, @StringRes val title: Int, @StringRes val subtitle: Int) {
+    QUARTZ(1, R.string.rhythm_1, R.string.rhythm_1_sub),
+    MECH_5(5, R.string.rhythm_5, R.string.rhythm_5_sub),
+    MECH_6(6, R.string.rhythm_6, R.string.rhythm_6_sub),
+    MECH_8(8, R.string.rhythm_8, R.string.rhythm_8_sub);
 
     companion object {
-        fun fromBps(bps: Int): Rhythm = entries.firstOrNull { it.beatsPerSecond == bps } ?: QUARTZ
+        val DEFAULT = MECH_8
+        fun fromBps(bps: Int): Rhythm = entries.firstOrNull { it.beatsPerSecond == bps } ?: DEFAULT
     }
 }
 
 /**
- * Набор звуков. "Тик" (ticks) и "так" (tocks) чередуются, как у настоящего анкерного спуска.
- * В каждой группе может быть несколько вариантов: для каждого удара выбирается один из них,
- * поэтому ход звучит живо, а не как один и тот же повторяющийся сэмпл.
+ * A set of sounds. "Tick" (even beats) and "tock" (odd beats) alternate, like a real lever
+ * escapement. Each group may hold several variants: one is picked per beat, so the movement
+ * sounds alive instead of repeating one identical sample.
+ *
+ * The id is stored in settings - never change existing ids.
  */
-enum class TickSound(val id: String, val title: String, val subtitle: String, val ticks: IntArray, val tocks: IntArray) {
-    RECORDED(
-        "rec", "Запись", "Настоящие часы, как в референсе",
+enum class TickSound(
+    val id: String,
+    @StringRes val title: Int,
+    @StringRes val subtitle: Int,
+    val ticks: IntArray,
+    val tocks: IntArray,
+) {
+    AUTOMATIC(
+        "auto", R.string.sound_auto, R.string.sound_auto_sub,
+        intArrayOf(R.raw.tick_auto_a1, R.raw.tick_auto_a2, R.raw.tick_auto_a3),
+        intArrayOf(R.raw.tick_auto_b1, R.raw.tick_auto_b2, R.raw.tick_auto_b3),
+    ),
+    AUTOMATIC_SOFT(
+        "autosoft", R.string.sound_auto_soft, R.string.sound_soft_sub,
+        intArrayOf(R.raw.tick_autosoft_a1, R.raw.tick_autosoft_a2, R.raw.tick_autosoft_a3),
+        intArrayOf(R.raw.tick_autosoft_b1, R.raw.tick_autosoft_b2, R.raw.tick_autosoft_b3),
+    ),
+    STEEL(
+        "steel", R.string.sound_steel, R.string.sound_steel_sub,
+        intArrayOf(R.raw.tick_steel_a1), intArrayOf(R.raw.tick_steel_b1),
+    ),
+    STEEL_SOFT(
+        "steelsoft", R.string.sound_steel_soft, R.string.sound_soft_sub,
+        intArrayOf(R.raw.tick_steelsoft_a1), intArrayOf(R.raw.tick_steelsoft_b1),
+    ),
+    VINTAGE(
+        "rec", R.string.sound_vintage, R.string.sound_vintage_sub,
         intArrayOf(R.raw.tick_rec_a1, R.raw.tick_rec_a2, R.raw.tick_rec_a3),
         intArrayOf(R.raw.tick_rec_b1, R.raw.tick_rec_b2, R.raw.tick_rec_b3),
     ),
-    RECORDED_SOFT(
-        "recsoft", "Запись, глуше", "Те же часы, мягче и глуше",
+    VINTAGE_SOFT(
+        "recsoft", R.string.sound_vintage_soft, R.string.sound_soft_sub,
         intArrayOf(R.raw.tick_recsoft_a1, R.raw.tick_recsoft_a2, R.raw.tick_recsoft_a3),
         intArrayOf(R.raw.tick_recsoft_b1, R.raw.tick_recsoft_b2, R.raw.tick_recsoft_b3),
     ),
-    HEUER("heuer", "Heuer (синтез)", "Глуховатый, мягкий щелчок", intArrayOf(R.raw.tick_heuer_a), intArrayOf(R.raw.tick_heuer_b)),
-    CLASSIC("classic", "Классика (синтез)", "Звонче и чётче", intArrayOf(R.raw.tick_classic_a), intArrayOf(R.raw.tick_classic_b)),
-    MUFFLED("muffled", "Глухой (синтез)", "Как часы под манжетой", intArrayOf(R.raw.tick_muffled_a), intArrayOf(R.raw.tick_muffled_b)),
-    QUARTZ("quartz", "Кварц (синтез)", "Одиночный удар мотора", intArrayOf(R.raw.tick_quartz_a), intArrayOf(R.raw.tick_quartz_b));
+    SYNTH_SOFT("heuer", R.string.sound_synth_soft, R.string.sound_synth_sub, intArrayOf(R.raw.tick_heuer_a), intArrayOf(R.raw.tick_heuer_b)),
+    SYNTH_CLASSIC("classic", R.string.sound_synth_classic, R.string.sound_synth_sub, intArrayOf(R.raw.tick_classic_a), intArrayOf(R.raw.tick_classic_b)),
+    SYNTH_MUFFLED("muffled", R.string.sound_synth_muffled, R.string.sound_synth_sub, intArrayOf(R.raw.tick_muffled_a), intArrayOf(R.raw.tick_muffled_b)),
+    SYNTH_QUARTZ("quartz", R.string.sound_synth_quartz, R.string.sound_synth_sub, intArrayOf(R.raw.tick_quartz_a), intArrayOf(R.raw.tick_quartz_b));
 
     companion object {
-        val DEFAULT = RECORDED
+        val DEFAULT = AUTOMATIC
         fun fromId(id: String?): TickSound = entries.firstOrNull { it.id == id } ?: DEFAULT
     }
 }
 
-/** Неизменяемый снимок настроек, который получает аудио-движок. */
+/** Immutable settings snapshot handed to the audio engine. */
 data class TickConfig(
     val rhythm: Rhythm,
     val sound: TickSound,
     /** 0..100 */
     val volume: Int,
-    /** Сдвиг тика относительно начала секунды, мс. Плюс = позже. */
+    /** Shift of the tick relative to the start of the second, ms. Positive = later. */
     val offsetMs: Int,
 ) {
-    /** Квадратичная кривая: ползунок ощущается равномерным на слух. */
+    /** Quadratic curve: the slider feels even to the ear. */
     val gain: Float get() = (volume / 100f).let { it * it }
 }
 
-/** Обёртка над SharedPreferences. Все экземпляры смотрят в один файл. */
+/** SharedPreferences wrapper. All instances share one file. */
 class TickSettings(context: Context) {
     val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** Намерение пользователя "тиканье включено". */
+    /** User intent "ticking is on". */
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
         set(v) = prefs.edit().putBoolean(KEY_ENABLED, v).apply()
 
     var rhythm: Rhythm
-        get() = Rhythm.fromBps(prefs.getInt(KEY_RHYTHM, Rhythm.MECH_5.beatsPerSecond))
+        get() = Rhythm.fromBps(prefs.getInt(KEY_RHYTHM, Rhythm.DEFAULT.beatsPerSecond))
         set(v) = prefs.edit().putInt(KEY_RHYTHM, v.beatsPerSecond).apply()
 
     var sound: TickSound

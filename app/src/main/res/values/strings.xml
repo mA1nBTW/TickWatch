@@ -1,18 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Тиканье</string>
-    <string name="tile_label">Тиканье</string>
+    <string name="app_name">TickWatch</string>
+    <string name="tile_label">TickWatch</string>
 
-    <string name="channel_name">Тиканье</string>
-    <string name="channel_description">Постоянное уведомление, пока тиканье включено</string>
-    <string name="notification_title">Тиканье включено</string>
-    <string name="notification_text">Тикает, когда экран включён</string>
-    <string name="action_turn_off">Выключить</string>
+    <!-- Notification -->
+    <string name="channel_name">Ticking</string>
+    <string name="channel_description">Ongoing notification while ticking is enabled</string>
+    <string name="notification_title">Ticking is on</string>
+    <string name="notification_text">Ticks while the screen is on</string>
+    <string name="action_turn_off">Turn off</string>
 
-    <string name="toast_on">Тиканье включено</string>
-    <string name="toast_off">Тиканье выключено</string>
-    <string name="toast_failed">Не удалось включить тиканье</string>
+    <!-- Toasts -->
+    <string name="toast_on">Ticking on</string>
+    <string name="toast_off">Ticking off</string>
+    <string name="toast_failed">Couldn\'t turn ticking on</string>
 
-    <string name="battery_already_ok">Ограничений уже нет</string>
-    <string name="battery_use_adb">Эти часы не дают открыть настройку. Используй команду adb из инструкции</string>
+    <!-- Status -->
+    <string name="reason_off">Off</string>
+    <string name="reason_playing">Ticking</string>
+    <string name="reason_screen_off">Waiting for the screen</string>
+    <string name="reason_dnd">Paused: Do Not Disturb</string>
+    <string name="reason_mute">Paused: sound mode Mute</string>
+    <string name="reason_theater">Paused: Theater mode</string>
+    <string name="reason_bedtime">Paused: Bedtime mode</string>
+    <string name="reason_call">Paused: call</string>
+    <string name="reason_error">Audio output error</string>
+
+    <!-- Rhythm -->
+    <string name="rhythm_1">1 beat/s</string>
+    <string name="rhythm_1_sub">In sync with the second hand</string>
+    <string name="rhythm_5">5 beats/s</string>
+    <string name="rhythm_5_sub">Mechanical, 18,000 vph</string>
+    <string name="rhythm_6">6 beats/s</string>
+    <string name="rhythm_6_sub">Mechanical, 21,600 vph</string>
+    <string name="rhythm_8">8 beats/s</string>
+    <string name="rhythm_8_sub">Mechanical, 28,800 vph</string>
+
+    <!-- Sounds -->
+    <string name="sound_auto">Automatic</string>
+    <string name="sound_auto_sub">Real automatic watch, crisp</string>
+    <string name="sound_auto_soft">Automatic, soft</string>
+    <string name="sound_steel">Steel</string>
+    <string name="sound_steel_sub">Another real watch, brighter</string>
+    <string name="sound_steel_soft">Steel, soft</string>
+    <string name="sound_vintage">Vintage</string>
+    <string name="sound_vintage_sub">Real clock movement</string>
+    <string name="sound_vintage_soft">Vintage, soft</string>
+    <string name="sound_soft_sub">Same recording, softer</string>
+    <string name="sound_synth_soft">Synth: soft</string>
+    <string name="sound_synth_classic">Synth: classic</string>
+    <string name="sound_synth_muffled">Synth: muffled</string>
+    <string name="sound_synth_quartz">Synth: quartz</string>
+    <string name="sound_synth_sub">Synthesized</string>
+
+    <!-- Settings screen -->
+    <string name="header_ticking">Ticking</string>
+    <string name="switch_on">On</string>
+    <string name="switch_off">Off</string>
+    <string name="status_tap_to_enable">Tap to turn on</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_ticking">Ticking · %1$s · %2$s</string>
+    <string name="header_rhythm">Rhythm</string>
+    <string name="header_sound">Sound</string>
+    <string name="header_volume">Volume: %1$d%%</string>
+    <string name="hint_volume">Overall loudness is the Media volume in the watch sound settings</string>
+    <string name="header_offset">Offset: %1$s ms</string>
+    <string name="hint_offset">Sound ahead of the second hand - move to plus, behind - to minus</string>
+    <string name="cd_quieter">Quieter</string>
+    <string name="cd_louder">Louder</string>
+    <string name="cd_earlier">Earlier</string>
+    <string name="cd_later">Later</string>
+    <string name="header_battery">Battery</string>
+    <string name="battery_ok">No restrictions</string>
+    <string name="battery_ok_sub">The system won\'t put ticking to sleep</string>
+    <string name="battery_fix">Remove restrictions</string>
+    <string name="battery_fix_sub">Optional: ticking works without it</string>
+    <string name="battery_already_ok">Already unrestricted</string>
+    <string name="battery_unsupported">This watch doesn\'t offer this setting. It is optional. Advanced users: adb shell dumpsys deviceidle whitelist +%1$s</string>
+    <string name="hint_behaviour">Ticks only while the screen is lit. Silent in AOD, Do Not Disturb, Bedtime, Theater, Mute and during calls.</string>
+    <string name="header_diagnostics">Diagnostics</string>
+    <string name="diag_log">Event log</string>
+    <string name="diag_log_sub">What the system reported: screen, pauses, errors</string>
+    <string name="diag_empty">No events yet</string>
+
+    <!-- Tile -->
+    <string name="tile_on">ON</string>
+    <string name="tile_off">OFF</string>
+    <string name="tile_settings">Settings</string>
+    <string name="tile_cd_turn_off">Turn ticking off</string>
+    <string name="tile_cd_turn_on">Turn ticking on</string>
 </resources>
