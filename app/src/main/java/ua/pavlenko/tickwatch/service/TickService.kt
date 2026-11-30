@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import ua.pavlenko.tickwatch.R
 import ua.pavlenko.tickwatch.audio.TickEngine
@@ -22,8 +23,9 @@ import ua.pavlenko.tickwatch.ui.MainActivity
  * Foreground service: alive while ticking is enabled, decides when to make sound.
  *
  * Sound plays only when all of these hold: ticking is enabled, the screen is lit
- * (not AOD), and no silent mode is active. While the screen is dark the service does
- * nothing and is woken only by system events (display state / screen on).
+ * (not AOD) - unless the user enabled "tick with screen off" - and no silent mode is
+ * active. While the screen is dark (and that option is off) the service does nothing
+ * and is woken only by system events (display state / screen on).
  */
 class TickService : Service() {
 
@@ -36,12 +38,14 @@ class TickService : Service() {
     private var initialized = false
     private var audioError = false
     private var lastReason: TickReason? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == TickSettings.KEY_ENABLED) {
             if (!settings.enabled) stopSelf()
         } else {
             engine.updateConfig(settings.config())
+            if (key == TickSettings.KEY_SCREEN_OFF) evaluate()
         }
     }
 
@@ -92,6 +96,7 @@ class TickService : Service() {
             silence.unregister()
             screen.unregister()
             engine.stop()
+            holdWakeLock(false)
             TickLog.add("service stopped")
         }
         TickStatus.publish(TickState(serviceRunning = false, reason = TickReason.OFF))
@@ -100,18 +105,35 @@ class TickService : Service() {
 
     private fun evaluate() {
         if (!initialized) return
+        val screenOn = screen.isActive()
         val reason = when {
             !settings.enabled -> TickReason.OFF
             audioError -> TickReason.ERROR
-            !screen.isActive() -> TickReason.SCREEN_OFF
+            !screenOn && !settings.tickWhenScreenOff -> TickReason.SCREEN_OFF
             else -> silence.currentReason() ?: TickReason.PLAYING
         }
         if (reason == TickReason.PLAYING) engine.start(settings.config()) else engine.stop()
+        // With the screen off the CPU may sleep and starve the audio thread; keep it awake
+        // only while we are actually ticking in the dark.
+        holdWakeLock(reason == TickReason.PLAYING && !screenOn)
         if (reason != lastReason) {
             lastReason = reason
             TickLog.add("state: $reason")
         }
         TickStatus.publish(TickState(serviceRunning = true, reason = reason))
+    }
+
+    private fun holdWakeLock(hold: Boolean) {
+        val wl = wakeLock ?: (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TickWatch:ticking")
+            .also { it.setReferenceCounted(false); wakeLock = it }
+        if (hold && !wl.isHeld) {
+            wl.acquire()
+            TickLog.add("wake lock on (screen off)")
+        } else if (!hold && wl.isHeld) {
+            wl.release()
+            TickLog.add("wake lock off")
+        }
     }
 
     private fun enterForeground(): Boolean = try {

@@ -7,7 +7,7 @@
     <string name="channel_name">Ticking</string>
     <string name="channel_description">Ongoing notification while ticking is enabled</string>
     <string name="notification_title">Ticking is on</string>
-    <string name="notification_text">Ticks while the screen is on</string>
+    <string name="notification_text">Tap to open settings</string>
     <string name="action_turn_off">Turn off</string>
 
     <!-- Toasts -->
@@ -28,7 +28,7 @@
 
     <!-- Rhythm -->
     <string name="rhythm_1">1 beat/s</string>
-    <string name="rhythm_1_sub">In sync with the second hand</string>
+    <string name="rhythm_1_sub">Quartz: one step per second</string>
     <string name="rhythm_5">5 beats/s</string>
     <string name="rhythm_5_sub">Mechanical, 18,000 vph</string>
     <string name="rhythm_6">6 beats/s</string>
@@ -70,6 +70,13 @@
     <string name="cd_louder">Louder</string>
     <string name="cd_earlier">Earlier</string>
     <string name="cd_later">Later</string>
+    <string name="header_options">Options</string>
+    <string name="sync_title">Sync with seconds</string>
+    <string name="sync_on_sub">Beats land on the second hand step</string>
+    <string name="sync_off_sub">Free-running, perfectly even</string>
+    <string name="screen_off_title">Tick with screen off</string>
+    <string name="screen_off_sub_off">Only while the screen is lit</string>
+    <string name="screen_off_sub_on">Also in AOD and with screen off. Uses more battery</string>
     <string name="header_battery">Battery</string>
     <string name="battery_ok">No restrictions</string>
     <string name="battery_ok_sub">The system won\'t put ticking to sleep</string>
@@ -77,7 +84,7 @@
     <string name="battery_fix_sub">Optional: ticking works without it</string>
     <string name="battery_already_ok">Already unrestricted</string>
     <string name="battery_unsupported">This watch doesn\'t offer this setting. It is optional. Advanced users: adb shell dumpsys deviceidle whitelist +%1$s</string>
-    <string name="hint_behaviour">Ticks only while the screen is lit. Silent in AOD, Do Not Disturb, Bedtime, Theater, Mute and during calls.</string>
+    <string name="hint_behaviour">Silent in Do Not Disturb, Bedtime, Theater, Mute and during calls.</string>
     <string name="header_diagnostics">Diagnostics</string>
     <string name="diag_log">Event log</string>
     <string name="diag_log_sub">What the system reported: screen, pauses, errors</string>

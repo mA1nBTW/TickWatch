@@ -6,7 +6,7 @@
     <string name="channel_name">Тиканье</string>
     <string name="channel_description">Постоянное уведомление, пока тиканье включено</string>
     <string name="notification_title">Тиканье включено</string>
-    <string name="notification_text">Тикает, когда экран включён</string>
+    <string name="notification_text">Нажми, чтобы открыть настройки</string>
     <string name="action_turn_off">Выключить</string>
 
     <string name="toast_on">Тиканье включено</string>
@@ -24,7 +24,7 @@
     <string name="reason_error">Ошибка вывода звука</string>
 
     <string name="rhythm_1">1 удар/с</string>
-    <string name="rhythm_1_sub">Синхронно с секундной стрелкой</string>
+    <string name="rhythm_1_sub">Кварц: шаг раз в секунду</string>
     <string name="rhythm_5">5 ударов/с</string>
     <string name="rhythm_5_sub">Механика, 18 000 пк/ч</string>
     <string name="rhythm_6">6 ударов/с</string>
@@ -64,6 +64,13 @@
     <string name="cd_louder">Громче</string>
     <string name="cd_earlier">Раньше</string>
     <string name="cd_later">Позже</string>
+    <string name="header_options">Параметры</string>
+    <string name="sync_title">Синхронизация с секундами</string>
+    <string name="sync_on_sub">Удары совпадают с шагом секундной стрелки</string>
+    <string name="sync_off_sub">Свободный ход, идеально ровно</string>
+    <string name="screen_off_title">Тикать с выключенным экраном</string>
+    <string name="screen_off_sub_off">Только при включённом экране</string>
+    <string name="screen_off_sub_on">Также в AOD и с погасшим экраном. Тратит больше заряда</string>
     <string name="header_battery">Батарея</string>
     <string name="battery_ok">Без ограничений</string>
     <string name="battery_ok_sub">Система не усыпит тиканье</string>
@@ -71,7 +78,7 @@
     <string name="battery_fix_sub">Необязательно: тиканье работает и без этого</string>
     <string name="battery_already_ok">Ограничений уже нет</string>
     <string name="battery_unsupported">Эти часы не дают открыть такую настройку. Это необязательно. Для продвинутых: adb shell dumpsys deviceidle whitelist +%1$s</string>
-    <string name="hint_behaviour">Тикает только при включённом экране. В режиме AOD, «Не беспокоить», «Сон», «Театр», «Без звука» и во время звонка - молчит.</string>
+    <string name="hint_behaviour">Молчит в режимах «Не беспокоить», «Сон», «Театр», «Без звука» и во время звонка.</string>
     <string name="header_diagnostics">Диагностика</string>
     <string name="diag_log">Журнал событий</string>
     <string name="diag_log_sub">Что сообщила система: экран, паузы, ошибки</string>

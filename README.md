@@ -2,13 +2,14 @@
 
 **Make your Wear OS watch tick like a real mechanical watch - with any watch face, including custom ones.**
 
-Samsung's built-in "Ticking sound" setting only works with a few stock watch faces, and modern custom watch faces (Watch Face Format) cannot play sound at all. TickWatch is a small standalone app that adds the ticking itself: real recorded watch movements, played in perfect rhythm whenever the screen is lit.
+Samsung's built-in "Ticking sound" setting only works with a few stock watch faces, and modern custom watch faces (Watch Face Format) cannot play sound at all. TickWatch is a small standalone app that adds the ticking itself: real recorded watch movements, played in perfect rhythm whenever the screen is lit (or always, if you prefer).
 
 - **Real watch sounds.** Beats extracted from recordings of real mechanical movements, cleaned of hum and hiss, with several variants per beat so the movement sounds alive rather than looped. Synthesized sounds are included as well.
-- **Authentic rhythms.** 1 beat/s (in sync with the second hand), or 5, 6 and 8 beats/s like real mechanical calibres (18,000 / 21,600 / 28,800 vph).
+- **Authentic rhythms.** 1 beat/s like a quartz second hand, or 5, 6 and 8 beats/s like real mechanical calibres (18,000 / 21,600 / 28,800 vph).
 - **Sample-accurate timing.** No timers, no "limping" rhythm: beats are written into a continuous audio stream and locked to the system clock.
-- **Ticks only when you look.** Plays while the screen is lit, including raise-to-wake. Silent in always-on display (AOD), Do Not Disturb, Bedtime, Theater, Mute, and during calls.
-- **Battery friendly.** The audio output is fully released while the screen is off.
+- **Ticks when you look.** Plays while the screen is lit, including raise-to-wake. Optionally also with the screen off. Silent in Do Not Disturb, Bedtime, Theater, Mute, and during calls.
+- **Sync with seconds, or free-running.** Beats can land exactly on the second hand step, or run perfectly even on their own.
+- **Battery friendly.** By default the audio output is fully released while the screen is off.
 - **Tile** for one-tap on/off, plus a settings app.
 - **No internet permission**, no data collection, works without a phone.
 - Languages: English, Ukrainian, Russian.
@@ -61,16 +62,17 @@ Download the new release and install it the same way: it installs over the old v
 3. Set the **volume**. The overall loudness is the watch's **Media** volume (Settings → Sounds and vibration → Volume).
 4. Add the **tile**: swipe left past your last tile → **+ Add tile** → **TickWatch**. The big button toggles ticking, the chip opens the settings.
 
-### Sync with the second hand
+### Options
 
-At 1 beat/s every tick is aligned to the start of a system second - the same moment your watch face moves its second hand. Speakers add a little latency, so fine-tune it with **Offset**: if the sound comes *before* the hand, move it to plus; if *after*, to minus.
+- **Sync with seconds** (on by default). Every N-th beat is aligned to the start of a system second - the same moment your watch face moves its second hand. This matters most at 1 beat/s. Speakers add a little latency, so fine-tune it with **Offset** (shown only while sync is on): if the sound comes *before* the hand, move it to plus; if *after*, to minus. Turn sync **off** for a free-running movement: beats are exactly 1/N s apart and are never corrected.
+- **Tick with screen off** (off by default). Keeps ticking in AOD and with the screen off. The app then keeps the CPU awake while ticking, so expect noticeably higher battery drain.
 
 ### When it ticks
 
 | Situation | Ticking |
 |---|---|
 | Screen lit (raise to wake, tap, button) | Ticks |
-| Screen off / always-on display (AOD) | Silent, no battery use |
+| Screen off / always-on display (AOD) | Silent, no battery use. Ticks if **Tick with screen off** is on |
 | Do Not Disturb, Bedtime | Silent |
 | Sound mode **Mute** | Silent |
 | Sound mode **Vibrate** | **Ticks** (ticking is not a notification) |
@@ -117,10 +119,10 @@ For developers: Logcat tags `TickEngine`, `TickService`, `SilenceMonitor`.
 
 1. **No timers.** "Play a sound once per second" jitters by 5-30 ms: Android wakes threads imprecisely and starting a sound has variable latency. At 8 beats/s this is clearly audible.
 2. **One continuous audio stream.** `TickEngine` feeds `AudioTrack` an uninterrupted 48 kHz PCM stream and writes each beat into it with **sample accuracy** (~0.02 ms). The rhythm is driven by the audio hardware clock, not by the thread scheduler.
-3. **Locked to real time.** `AudioTrack.getTimestamp()` tells when each frame is actually heard. `FrameClock` maps "beat time" to "frame index"; small measurement noise is smoothed like a PLL, large jumps are corrected at once.
+3. **Locked to real time, smoothly.** With sync on, `AudioTrack.getTimestamp()` tells when each frame is actually heard and `FrameClock` maps "beat time" to "frame index". Right after start the output latency is still unknown, so the first precise timestamp moves the target grid by tens of ms. `BeatScheduler` never jumps there: each beat may move at most 3 % of an interval relative to the previous one (3.75 ms at 8 beats/s), so corrections glide in over a few beats and two beats can never collide.
 4. **Beats numbered from the Unix epoch** (`BeatClock`), so every N-th beat lands exactly on a second boundary - in step with the second hand, not with the moment you turned the screen on.
 5. **Real screen detection.** A button press makes the watch "interactive" and sends `ACTION_SCREEN_ON`, but raise-to-wake may only light the display. `ScreenMonitor` therefore also follows the physical display state (`STATE_ON` vs. `STATE_DOZE` for AOD).
-6. **Battery.** Audio runs only while the screen is lit; when it turns off, the `AudioTrack` is released (speaker amplifier off) and the service sleeps until the next display change.
+6. **Battery.** By default audio runs only while the screen is lit; when it turns off, the `AudioTrack` is released (speaker amplifier off) and the service sleeps until the next display change. With **Tick with screen off**, a partial wake lock is held only while actually ticking in the dark.
 
 | File | Purpose |
 |---|---|

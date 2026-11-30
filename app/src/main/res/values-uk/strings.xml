@@ -6,7 +6,7 @@
     <string name="channel_name">Цокання</string>
     <string name="channel_description">Постійне сповіщення, поки цокання увімкнене</string>
     <string name="notification_title">Цокання увімкнене</string>
-    <string name="notification_text">Цокає, коли екран увімкнений</string>
+    <string name="notification_text">Торкніться, щоб відкрити налаштування</string>
     <string name="action_turn_off">Вимкнути</string>
 
     <string name="toast_on">Цокання увімкнене</string>
@@ -24,7 +24,7 @@
     <string name="reason_error">Помилка виведення звуку</string>
 
     <string name="rhythm_1">1 удар/с</string>
-    <string name="rhythm_1_sub">Синхронно із секундною стрілкою</string>
+    <string name="rhythm_1_sub">Кварц: крок раз на секунду</string>
     <string name="rhythm_5">5 ударів/с</string>
     <string name="rhythm_5_sub">Механіка, 18 000 пк/год</string>
     <string name="rhythm_6">6 ударів/с</string>
@@ -64,6 +64,13 @@
     <string name="cd_louder">Гучніше</string>
     <string name="cd_earlier">Раніше</string>
     <string name="cd_later">Пізніше</string>
+    <string name="header_options">Параметри</string>
+    <string name="sync_title">Синхронізація із секундами</string>
+    <string name="sync_on_sub">Удари збігаються з кроком секундної стрілки</string>
+    <string name="sync_off_sub">Вільний хід, ідеально рівно</string>
+    <string name="screen_off_title">Цокати з вимкненим екраном</string>
+    <string name="screen_off_sub_off">Лише з увімкненим екраном</string>
+    <string name="screen_off_sub_on">Також в AOD і з погаслим екраном. Витрачає більше заряду</string>
     <string name="header_battery">Батарея</string>
     <string name="battery_ok">Без обмежень</string>
     <string name="battery_ok_sub">Система не приспить цокання</string>
@@ -71,7 +78,7 @@
     <string name="battery_fix_sub">Необов\'язково: цокання працює і без цього</string>
     <string name="battery_already_ok">Обмежень уже немає</string>
     <string name="battery_unsupported">Цей годинник не відкриває такого налаштування. Це необов\'язково. Для досвідчених: adb shell dumpsys deviceidle whitelist +%1$s</string>
-    <string name="hint_behaviour">Цокає лише при увімкненому екрані. У режимі AOD, «Не турбувати», «Сон», «Театр», «Без звуку» та під час дзвінка - мовчить.</string>
+    <string name="hint_behaviour">Мовчить у режимах «Не турбувати», «Сон», «Театр», «Без звуку» та під час дзвінка.</string>
     <string name="header_diagnostics">Діагностика</string>
     <string name="diag_log">Журнал подій</string>
     <string name="diag_log_sub">Що повідомила система: екран, паузи, помилки</string>

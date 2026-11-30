@@ -169,4 +169,95 @@ class BeatClockTest {
         }
         assertEquals(listOf(2400L, 50_400L, 98_400L), frames)
     }
+    /**
+     * The bug users heard: right after the screen turns on, the engine plays on a rough
+     * estimate (no output latency known), then the first precise AudioTimestamp arrives and
+     * the beat grid moves by tens of ms. Previously two beats collided and the tempo jumped.
+     * Now every interval must stay within 3 % of nominal, no beat is lost, and the beats
+     * still converge exactly onto the second grid.
+     */
+    @Test
+    fun startupCorrectionIsSmooth() {
+        for (shiftMs in listOf(-80L, -40L, 25L, 90L)) {
+            val sr = 48_000
+            val chunk = 480
+            val clock = FrameClock(sr)
+            val sched = BeatScheduler(sr)
+            sched.configure(8, 0, syncToSeconds = true)
+            val w0 = 1_764_460_800L * ns + 300_000_000L
+            clock.set(0, 0, w0 + shiftMs * 1_000_000L)   // rough estimate
+            val beats = ArrayList<Pair<Long, Long>>()
+            var written = 0L
+            while (written < 10L * sr) {
+                if (written == 33_600L) clock.update(written, 0, w0 + written * ns / sr) // precise
+                sched.collect(clock, written, written + chunk) { k, off -> beats.add(k to written + off) }
+                written += chunk
+            }
+            for (i in 1 until beats.size) {
+                val d = beats[i].second - beats[i - 1].second
+                assertTrue("shift $shiftMs: interval $d at $i", d in 5_820..6_180)
+            }
+            assertTrue("shift $shiftMs: ${beats.size} beats", beats.size in 79..81)
+            val (k, frame) = beats.last()
+            assertEquals("shift $shiftMs: not converged", clock.frameAt(BeatClock.beatTimeNs(k, 8)), frame)
+        }
+    }
+
+    /** Sync off: exactly sampleRate / bps frames apart, whatever the clock does (even invalid). */
+    @Test
+    fun freeRunningIsPerfectlyEven() {
+        val sr = 48_000
+        val clock = FrameClock(sr) // never set
+        val sched = BeatScheduler(sr)
+        sched.configure(6, 40, syncToSeconds = false)
+        val frames = ArrayList<Long>()
+        var w = 0L
+        while (w < 20L * sr) {
+            sched.collect(clock, w, w + 480) { _, off -> frames.add(w + off) }
+            w += 480
+        }
+        assertEquals(0L, frames.first())
+        assertEquals(120, frames.size)
+        for (i in 1 until frames.size) assertEquals(8_000L, frames[i] - frames[i - 1])
+    }
+
+    /** Moving the offset slider while ticking glides the beats instead of jumping. */
+    @Test
+    fun offsetChangeIsSmooth() {
+        val sr = 48_000
+        val clock = FrameClock(sr)
+        clock.set(0, 0, 1_764_460_800L * ns)
+        val sched = BeatScheduler(sr)
+        sched.configure(8, 0)
+        val frames = ArrayList<Long>()
+        var w = 0L
+        while (w < 6L * sr) {
+            if (w == 2L * sr) sched.configure(8, 100)
+            sched.collect(clock, w, w + 480) { _, off -> frames.add(w + off) }
+            w += 480
+        }
+        for (i in 1 until frames.size) assertTrue(frames[i] - frames[i - 1] in 5_820..6_180)
+        assertEquals(4_800L, frames.last() % 6_000L) // +100 ms reached
+    }
+
+    /** Changing the rhythm never puts two beats closer than half an interval. */
+    @Test
+    fun rhythmChangeKeepsDistance() {
+        val sr = 48_000
+        val clock = FrameClock(sr)
+        clock.set(0, 0, 1_764_460_800L * ns + 10_000_000L)
+        for (sync in listOf(true, false)) {
+            val sched = BeatScheduler(sr)
+            sched.configure(1, 0, sync)
+            val frames = ArrayList<Long>()
+            var w = 0L
+            while (w < 4L * sr) {
+                if (w == 2L * sr + 4_800) sched.configure(8, 0, sync)
+                sched.collect(clock, w, w + 480) { _, off -> frames.add(w + off) }
+                w += 480
+            }
+            for (i in 1 until frames.size) assertTrue("sync=$sync ${frames[i] - frames[i - 1]}", frames[i] - frames[i - 1] >= 3_000)
+            assertTrue("sync=$sync count ${frames.size}", frames.size in 17..19)
+        }
+    }
 }

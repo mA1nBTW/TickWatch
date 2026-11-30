@@ -79,6 +79,8 @@ data class TickConfig(
     val volume: Int,
     /** Shift of the tick relative to the start of the second, ms. Positive = later. */
     val offsetMs: Int,
+    /** Every bps-th beat lands on the start of a second. Off = free-running, perfectly even. */
+    val syncToSeconds: Boolean,
 ) {
     /** Quadratic curve: the slider feels even to the ear. */
     val gain: Float get() = (volume / 100f).let { it * it }
@@ -110,7 +112,17 @@ class TickSettings(context: Context) {
         get() = prefs.getInt(KEY_OFFSET, 0).coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
         set(v) = prefs.edit().putInt(KEY_OFFSET, v.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)).apply()
 
-    fun config(): TickConfig = TickConfig(rhythm, sound, volume, offsetMs)
+    /** Align beats with the second hand (see [TickConfig.syncToSeconds]). */
+    var syncToSeconds: Boolean
+        get() = prefs.getBoolean(KEY_SYNC, true)
+        set(v) = prefs.edit().putBoolean(KEY_SYNC, v).apply()
+
+    /** Keep ticking while the screen is off / in AOD. Costs battery, off by default. */
+    var tickWhenScreenOff: Boolean
+        get() = prefs.getBoolean(KEY_SCREEN_OFF, false)
+        set(v) = prefs.edit().putBoolean(KEY_SCREEN_OFF, v).apply()
+
+    fun config(): TickConfig = TickConfig(rhythm, sound, volume, offsetMs, syncToSeconds)
 
     companion object {
         const val FILE = "tick_settings"
@@ -119,6 +131,8 @@ class TickSettings(context: Context) {
         const val KEY_SOUND = "sound"
         const val KEY_VOLUME = "volume"
         const val KEY_OFFSET = "offset_ms"
+        const val KEY_SYNC = "sync_seconds"
+        const val KEY_SCREEN_OFF = "tick_screen_off"
         const val DEFAULT_VOLUME = 50
         const val MAX_OFFSET_MS = 150
     }

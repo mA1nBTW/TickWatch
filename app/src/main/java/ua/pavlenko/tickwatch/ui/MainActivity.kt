@@ -168,6 +168,7 @@ private fun SettingsScreen(
     val context = LocalContext.current
     var config by remember { mutableStateOf(settings.config()) }
     var showLog by remember { mutableStateOf(false) }
+    var screenOff by remember { mutableStateOf(settings.tickWhenScreenOff) }
 
     // Optimistic switch value while the service is starting/stopping
     var pendingOn by remember { mutableStateOf<Boolean?>(null) }
@@ -267,24 +268,59 @@ private fun SettingsScreen(
             }
             item { Hint(stringResource(R.string.hint_volume)) }
 
-            item { ListHeader { Text(stringResource(R.string.header_offset, signed(config.offsetMs))) } }
+            item { ListHeader { Text(stringResource(R.string.header_options)) } }
             item {
-                InlineSlider(
+                ToggleChip(
                     modifier = Modifier.fillMaxWidth(),
-                    value = config.offsetMs.toFloat(),
-                    onValueChange = { v ->
-                        val off = v.roundToInt()
-                        settings.offsetMs = off
-                        config = config.copy(offsetMs = off)
+                    checked = config.syncToSeconds,
+                    onCheckedChange = { v ->
+                        settings.syncToSeconds = v
+                        config = config.copy(syncToSeconds = v)
                     },
-                    steps = 29,
-                    valueRange = -TickSettings.MAX_OFFSET_MS.toFloat()..TickSettings.MAX_OFFSET_MS.toFloat(),
-                    segmented = false,
-                    decreaseIcon = { Icon(InlineSliderDefaults.Decrease, contentDescription = stringResource(R.string.cd_earlier)) },
-                    increaseIcon = { Icon(InlineSliderDefaults.Increase, contentDescription = stringResource(R.string.cd_later)) },
+                    label = { Text(stringResource(R.string.sync_title)) },
+                    secondaryLabel = {
+                        Text(stringResource(if (config.syncToSeconds) R.string.sync_on_sub else R.string.sync_off_sub), maxLines = 2)
+                    },
+                    toggleControl = { Switch(checked = config.syncToSeconds) },
                 )
             }
-            item { Hint(stringResource(R.string.hint_offset)) }
+            item {
+                ToggleChip(
+                    modifier = Modifier.fillMaxWidth(),
+                    checked = screenOff,
+                    onCheckedChange = { v ->
+                        settings.tickWhenScreenOff = v
+                        screenOff = v
+                    },
+                    label = { Text(stringResource(R.string.screen_off_title)) },
+                    secondaryLabel = {
+                        Text(stringResource(if (screenOff) R.string.screen_off_sub_on else R.string.screen_off_sub_off), maxLines = 3)
+                    },
+                    toggleControl = { Switch(checked = screenOff) },
+                )
+            }
+
+            // The offset only matters when beats are aligned with the second hand
+            if (config.syncToSeconds) {
+                item { ListHeader { Text(stringResource(R.string.header_offset, signed(config.offsetMs))) } }
+                item {
+                    InlineSlider(
+                        modifier = Modifier.fillMaxWidth(),
+                        value = config.offsetMs.toFloat(),
+                        onValueChange = { v ->
+                            val off = v.roundToInt()
+                            settings.offsetMs = off
+                            config = config.copy(offsetMs = off)
+                        },
+                        steps = 29,
+                        valueRange = -TickSettings.MAX_OFFSET_MS.toFloat()..TickSettings.MAX_OFFSET_MS.toFloat(),
+                        segmented = false,
+                        decreaseIcon = { Icon(InlineSliderDefaults.Decrease, contentDescription = stringResource(R.string.cd_earlier)) },
+                        increaseIcon = { Icon(InlineSliderDefaults.Increase, contentDescription = stringResource(R.string.cd_later)) },
+                    )
+                }
+                item { Hint(stringResource(R.string.hint_offset)) }
+            }
 
             item { ListHeader { Text(stringResource(R.string.header_battery)) } }
             item {

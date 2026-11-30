@@ -18,9 +18,10 @@ import kotlin.math.abs
  * that is heard as a "limping" rhythm.
  *
  * What is done here: one continuous PCM stream (AudioTrack, MODE_STREAM). Beats are
- * written into the stream with sample accuracy (1/48000 s), and AudioTimestamp tells
- * when each frame is actually heard. The rhythm is set by the audio chip clock,
- * not by the thread scheduler, so there is no jitter.
+ * written into the stream with sample accuracy (1/48000 s). The rhythm is set by the
+ * audio chip clock, not by the thread scheduler, so there is no jitter. When ticking is
+ * synced to the seconds, AudioTimestamp tells when each frame is actually heard and
+ * BeatScheduler pulls the beats onto the second grid smoothly.
  *
  * The stream runs only while the screen is lit; when it goes dark the AudioTrack is
  * released completely (speaker amplifier off, no battery drain).
@@ -131,7 +132,7 @@ class TickEngine(context: Context) {
         val ts = AudioTimestamp()
 
         var cfg = config ?: return
-        scheduler.configure(cfg.rhythm.beatsPerSecond, cfg.offsetMs)
+        scheduler.configure(cfg.rhythm.beatsPerSecond, cfg.offsetMs, cfg.syncToSeconds)
         var samples = SoundBank.load(appContext, cfg.sound)
         var gain = cfg.gain
 
@@ -155,17 +156,18 @@ class TickEngine(context: Context) {
             // 1. Pick up settings changes on the fly
             val c = config
             if (c != null && c !== cfg) {
-                if (c.rhythm != cfg.rhythm || c.offsetMs != cfg.offsetMs) {
-                    scheduler.configure(c.rhythm.beatsPerSecond, c.offsetMs)
+                if (c.rhythm != cfg.rhythm || c.offsetMs != cfg.offsetMs || c.syncToSeconds != cfg.syncToSeconds) {
+                    scheduler.configure(c.rhythm.beatsPerSecond, c.offsetMs, c.syncToSeconds)
                 }
                 if (c.sound != cfg.sound) samples = SoundBank.load(appContext, c.sound)
                 gain = c.gain
                 cfg = c
             }
 
-            // 2. Mapping "audio frame -> real time"
+            // 2. Mapping "audio frame -> real time" (only needed to sync with the seconds)
             val now = System.nanoTime()
-            val tsDue = clockState == CLOCK_NONE || now - lastTimestampTry > CLOCK_REFRESH_NS
+            val tsDue = cfg.syncToSeconds &&
+                (clockState == CLOCK_NONE || now - lastTimestampTry > CLOCK_REFRESH_NS)
             if (tsDue) {
                 lastTimestampTry = now
                 // The wall clock is read with 1 ms resolution; small fluctuations are ignored
@@ -195,7 +197,7 @@ class TickEngine(context: Context) {
 
             // 3. Schedule the beats that fall into this block
             Arrays.fill(mix, 0f)
-            if (session.active && clockState != CLOCK_NONE) {
+            if (session.active && (clockState != CLOCK_NONE || !cfg.syncToSeconds)) {
                 scheduler.collect(clock, written, written + chunk, sink)
             }
 
