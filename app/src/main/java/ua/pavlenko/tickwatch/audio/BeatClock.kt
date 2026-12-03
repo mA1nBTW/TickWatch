@@ -97,28 +97,55 @@ fun interface BeatSink {
 }
 
 /**
+ * Where beats fall on a time axis: beat k is due [timeNs] after the grid origin.
+ * [UniformGrid] - an even rhythm (ticking, stopwatch); [TimerGrid] - the accelerating
+ * countdown timer.
+ */
+interface BeatGrid {
+    /** Time of beat k after the grid origin, ns. */
+    fun timeNs(k: Long): Long
+
+    /** The first beat at or after [tNs]; may be beyond [lastBeat] (= no more beats). */
+    fun firstAtOrAfter(tNs: Long): Long
+
+    /** Number of the last beat; endless grids return Long.MAX_VALUE. */
+    val lastBeat: Long get() = Long.MAX_VALUE
+
+    /** Nominal distance from beat k-1 to beat k, in audio frames. */
+    fun intervalFrames(k: Long, sampleRate: Int): Long =
+        ((timeNs(k) - timeNs(k - 1)) * sampleRate + BeatClock.NS_PER_SEC / 2) / BeatClock.NS_PER_SEC
+}
+
+/** [bps] even beats per second; with the Unix epoch as origin every bps-th beat starts a second. */
+class UniformGrid(val bps: Int) : BeatGrid {
+    override fun timeNs(k: Long): Long = BeatClock.beatTimeNs(k, bps)
+    override fun firstAtOrAfter(tNs: Long): Long = BeatClock.firstBeatAtOrAfter(tNs, bps)
+    override fun intervalFrames(k: Long, sampleRate: Int): Long = (sampleRate / bps).toLong()
+}
+
+/**
  * Decides which beats fall into the next block of audio frames [chunkStart, chunkEnd).
  *
  * Two modes:
- *  - free-running (sync off): beats are exactly sampleRate / bps frames apart, forever.
- *    The rhythm is perfectly even and never corrected.
- *  - synced (sync on): beat k is due at [origin] + k / bps seconds on the FrameClock time
+ *  - free-running (sync off, uniform grid only): beats are exactly sampleRate / bps frames
+ *    apart, forever. The rhythm is perfectly even and never corrected.
+ *  - synced (sync on): beat k is due at [origin] + grid.timeNs(k) on the FrameClock time
  *    axis. For normal ticking the origin is the Unix epoch, so every bps-th beat lands on
- *    the start of a wall-clock second; for the stopwatch it is the moment of "Start".
- *    A beat is never moved by more than [MAX_STEP_PERCENT] % of an interval relative to
- *    the previous beat. Any correction of the mapping (the first precise AudioTimestamp
- *    after start, fallback -> timestamp switch, NTP time change, offset slider) is pulled
- *    in smoothly over a few beats, so two beats can never collide and the tempo never
- *    audibly jumps.
+ *    the start of a wall-clock second; for the stopwatch and the timer it is the moment
+ *    of "Start". A beat is never moved by more than [MAX_STEP_PERCENT] % of its interval
+ *    relative to the previous beat. Any correction of the mapping (the first precise
+ *    AudioTimestamp after start, fallback -> timestamp switch, NTP time change, offset
+ *    slider) is pulled in smoothly over a few beats, so two beats can never collide and
+ *    the tempo never audibly jumps.
  */
 class BeatScheduler(private val sampleRate: Int) {
-    private var bps = 1
+    private var grid: BeatGrid = UniformGrid(1)
     private var offsetNs = 0L
     private var sync = true
     /** Time of beat 0 on the FrameClock time axis, ns. */
     private var originNs = 0L
 
-    /** Number of the next beat (drives tick/tock parity, sample variants, stopwatch marks). */
+    /** Number of the next beat (drives tick/tock parity, sample variants, signals). */
     private var nextBeat = UNSET
     /** Frame where the previous beat was placed; UNSET before the first beat. */
     private var lastFrame = UNSET
@@ -131,22 +158,28 @@ class BeatScheduler(private val sampleRate: Int) {
     /** For the first beat after a restart: the smallest allowed beat number. */
     private var restartMinBeat = Long.MIN_VALUE
 
-    private val interval get() = (sampleRate / bps).toLong()
-    private val maxStep get() = interval * MAX_STEP_PERCENT / 100
-
     /**
-     * A rhythm or mode change restarts the beat grid (the first new beat comes no sooner
-     * than half an interval after the last old one). An offset change does not: it is
-     * pulled in smoothly like any other correction.
+     * Even rhythm. A rhythm or mode change (or coming back from another grid) restarts
+     * the beat grid (the first new beat comes no sooner than half an interval after the
+     * last old one). An offset change does not: it is pulled in smoothly like any other
+     * correction.
      */
     fun configure(beatsPerSecond: Int, offsetMs: Int, syncToSeconds: Boolean = true) {
         offsetNs = offsetMs * 1_000_000L
         val b = beatsPerSecond.coerceAtLeast(1)
-        if (b != bps || syncToSeconds != sync) {
-            bps = b
+        val g = grid
+        if (g !is UniformGrid || g.bps != b || syncToSeconds != sync) {
+            grid = UniformGrid(b)
             sync = syncToSeconds
             reset()
         }
+    }
+
+    /** Any other grid (the timer). Always synced; follow with [restart]. */
+    fun useGrid(newGrid: BeatGrid, offsetMs: Int) {
+        offsetNs = offsetMs * 1_000_000L
+        grid = newGrid
+        sync = true
     }
 
     /**
@@ -158,7 +191,7 @@ class BeatScheduler(private val sampleRate: Int) {
     }
 
     fun reset() {
-        restart(gapFrames = interval / 2, lateFrames = 0)
+        restart(gapFrames = grid.intervalFrames(1, sampleRate) / 2, lateFrames = 0)
     }
 
     /**
@@ -179,7 +212,9 @@ class BeatScheduler(private val sampleRate: Int) {
     fun collect(clock: FrameClock, chunkStart: Long, chunkEnd: Long, sink: BeatSink) {
         var guard = 0
         while (guard++ < MAX_ITERATIONS) {
+            if (nextBeat != UNSET && nextBeat > grid.lastBeat) return // a finite grid is over
             val frame = if (anchored) nextAnchoredFrame(clock) else firstFrame(clock, chunkStart)
+            if (nextBeat > grid.lastBeat) return
             if (frame >= chunkEnd) return
             // A beat computed for a moment already written (right after a correction or a
             // stopwatch start) is played at once rather than lost.
@@ -208,6 +243,7 @@ class BeatScheduler(private val sampleRate: Int) {
     }
 
     private fun nextAnchoredFrame(clock: FrameClock): Long {
+        val interval = grid.intervalFrames(nextBeat, sampleRate)
         val natural = lastFrame + interval
         if (!sync) return natural
         var err = target(clock, nextBeat) - natural
@@ -215,18 +251,20 @@ class BeatScheduler(private val sampleRate: Int) {
             // The grid moved by more than half a beat (big clock change): continue with the
             // beat that is now closest to the natural position instead of rushing or waiting.
             nextBeat = beatNearOrAfter(clock, natural - interval / 2)
+            if (nextBeat > grid.lastBeat) return natural
             err = target(clock, nextBeat) - natural
         }
+        val maxStep = interval * MAX_STEP_PERCENT / 100
         return natural + err.coerceIn(-maxStep, maxStep)
     }
 
     /** Frame at which beat k should ideally be heard. */
     private fun target(clock: FrameClock, k: Long): Long =
-        clock.frameAt(originNs + BeatClock.beatTimeNs(k, bps) + offsetNs)
+        clock.frameAt(originNs + grid.timeNs(k) + offsetNs)
 
     /** First beat whose ideal frame is at or after [frame]. */
     private fun beatNearOrAfter(clock: FrameClock, frame: Long): Long =
-        BeatClock.firstBeatAtOrAfter(clock.wallAt(frame) - originNs - offsetNs, bps)
+        grid.firstAtOrAfter(clock.wallAt(frame) - originNs - offsetNs)
 
     private companion object {
         const val UNSET = Long.MIN_VALUE

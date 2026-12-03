@@ -17,6 +17,10 @@ class ToggleActivity : Activity() {
         when (intent?.getStringExtra(EXTRA_COMMAND)) {
             CMD_STOPWATCH -> TickController.stopwatchStartPause(this)
             CMD_STOPWATCH_RESET -> TickController.stopwatchReset(this)
+            CMD_TIMER -> TickController.timerMain(this)
+            CMD_TIMER_STOP -> TickController.timerStop(this)
+            CMD_TIMER_MINUS -> TickController.timerAdjust(this, -TIMER_STEP_NS)
+            CMD_TIMER_PLUS -> TickController.timerAdjust(this, TIMER_STEP_NS)
             else -> toggleTicking()
         }
         finish()
@@ -37,5 +41,11 @@ class ToggleActivity : Activity() {
         const val EXTRA_COMMAND = "command"
         const val CMD_STOPWATCH = "stopwatch"
         const val CMD_STOPWATCH_RESET = "stopwatch_reset"
+        const val CMD_TIMER = "timer"
+        const val CMD_TIMER_STOP = "timer_stop"
+        const val CMD_TIMER_MINUS = "timer_minus"
+        const val CMD_TIMER_PLUS = "timer_plus"
+        /** Tile buttons change the timer by one minute. */
+        const val TIMER_STEP_NS = 60_000_000_000L
     }
 }

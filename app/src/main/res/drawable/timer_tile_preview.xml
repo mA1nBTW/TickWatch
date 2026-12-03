@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Timer tile preview in the tile picker: label, big time, three round buttons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path android:fillColor="#FF000000" android:pathData="M96,0A96,96 0,1 0,192 96,96 96,0 0,0 96,0Z" />
+    <path android:fillColor="#FFE8C36A" android:pathData="M76,34h40v6h-40Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M60,58h72v22h-72Z" />
+    <path android:fillColor="#FF000000" android:pathData="M93,62h6v4h-6ZM93,72h6v4h-6Z" />
+    <path android:fillColor="#FF303030" android:pathData="M56,110A16,16 0,1 0,88 110,16 16,0 0,0 56,110Z" />
+    <path android:fillColor="#FFE8C36A" android:pathData="M80,124A16,16 0,1 0,112 124,16 16,0 0,0 80,124Z" />
+    <path android:fillColor="#FF303030" android:pathData="M104,110A16,16 0,1 0,136 110,16 16,0 0,0 104,110Z" />
+    <path android:fillColor="#FFD0D0D0" android:pathData="M64,109h16v3h-16ZM112,109h16v3h-16ZM118.5,102.5h3v16h-3Z" />
+    <path android:fillColor="#FF1A1A1A" android:pathData="M92,116v16l12,-8Z" />
+</vector>

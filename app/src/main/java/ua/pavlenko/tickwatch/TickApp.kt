@@ -6,15 +6,17 @@ import ua.pavlenko.tickwatch.data.TickSettings
 import ua.pavlenko.tickwatch.service.TickState
 import ua.pavlenko.tickwatch.service.TickStatus
 import ua.pavlenko.tickwatch.tile.TickTileService
+import ua.pavlenko.tickwatch.tile.TimerTileService
 
 /**
- * Keeps the tile up to date. An update is requested only when something visible on it
- * changes (on/off, rhythm, sound, pause reason), not on every screen wake - otherwise
- * the system starts throttling tile updates.
+ * Keeps the tiles up to date. An update is requested only when something visible on a
+ * tile changes (on/off, rhythm, sound, pause reason, stopwatch/timer state), not on every
+ * screen wake - otherwise the system starts throttling tile updates.
  */
 class TickApp : Application() {
 
     private var lastTileSignature: String? = null
+    private var lastTimerSignature: String? = null
 
     private val statusListener: (TickState) -> Unit = { refreshTile() }
 
@@ -29,8 +31,14 @@ class TickApp : Application() {
 
     private fun refreshTile() {
         val sig = TickTileService.signature(this)
-        if (sig == lastTileSignature) return
-        lastTileSignature = sig
-        TickTileService.requestUpdate(this)
+        if (sig != lastTileSignature) {
+            lastTileSignature = sig
+            TickTileService.requestUpdate(this)
+        }
+        val timerSig = TimerTileService.signature(this)
+        if (timerSig != lastTimerSignature) {
+            lastTimerSignature = timerSig
+            TimerTileService.requestUpdate(this)
+        }
     }
 }

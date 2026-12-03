@@ -359,4 +359,76 @@ class BeatClockTest {
             for (i in 1 until resumed.size) assertEquals(resumed[i - 1] + 1, resumed[i])
         }
     }
+    /**
+     * Timer started while ticking: the start beat plays at once, the beats glide onto the
+     * accelerating grid, and the last one - the bell - falls exactly on zero; nothing after.
+     */
+    @Test
+    fun timerStartsAtOnceAndEndsExactlyAtZero() {
+        for (seconds in listOf(10L, 60L)) {
+            val sr = 48_000
+            val clock = FrameClock(sr)
+            clock.set(0, 0, 0)
+            val sched = BeatScheduler(sr)
+            sched.configure(6, 0)
+            sched.setOrigin(-1_764_460_800L * ns)
+            val grid = TimerGrid(seconds * ns)
+            val beats = ArrayList<Triple<Long, Long, Boolean>>()
+            var zero = -1L
+            var w = 0L
+            while (w < (seconds + 10) * sr) {
+                if (zero < 0 && w >= 3L * sr + 4_800) {
+                    zero = (w - 4_800) * ns / sr
+                    sched.setOrigin(zero)
+                    sched.useGrid(grid, 0)
+                    sched.restart(sr * 50L / 1000, sr * 400L / 1000, minBeat = 0)
+                }
+                val tm = zero >= 0
+                sched.collect(clock, w, w + 480) { k, off -> beats.add(Triple(k, w + off, tm)) }
+                w += 480
+            }
+            val tb = beats.filter { it.third }
+            assertEquals(0L, tb.first().first)
+            assertEquals(grid.lastBeat, tb.last().first)
+            assertEquals("$seconds s", clock.frameAt(zero + seconds * ns), tb.last().second)
+            val all = beats.map { it.second }
+            for (i in 1 until all.size) assertTrue(all[i] - all[i - 1] >= sr * 50L / 1000)
+            for ((k, frame, _) in tb) {
+                if (grid.timeNs(k) > 5 * ns) assertEquals("$seconds s beat $k", clock.frameAt(zero + grid.timeNs(k)), frame)
+            }
+        }
+    }
+
+    /** Pause and resume of the timer: every beat exactly once, the last still exactly at zero. */
+    @Test
+    fun timerResumeContinuesWithoutRepeats() {
+        val sr = 48_000
+        val clock = FrameClock(sr)
+        clock.set(0, 0, 0)
+        val sched = BeatScheduler(sr)
+        val grid = TimerGrid(30 * ns)
+        var zero = 0L
+        sched.setOrigin(zero)
+        sched.useGrid(grid, 0)
+        sched.restart(sr * 50L / 1000, sr * 400L / 1000, minBeat = 0)
+        val ks = ArrayList<Long>()
+        var w = 0L
+        while (w * ns / sr < 12_340_000_000L) {
+            sched.collect(clock, w, w + 480) { k, _ -> ks.add(k) }
+            w += 480
+        }
+        val pausedNs = w * ns / sr - zero
+        w += 7L * sr
+        zero = w * ns / sr - pausedNs
+        sched.setOrigin(zero)
+        sched.restart(sr * 50L / 1000, sr * 400L / 1000, grid.firstAtOrAfter(pausedNs))
+        var lastFrame = 0L
+        val end = w + 40L * sr
+        while (w < end) {
+            sched.collect(clock, w, w + 480) { k, off -> ks.add(k); lastFrame = w + off }
+            w += 480
+        }
+        assertEquals((0L..grid.lastBeat).toList(), ks)
+        assertEquals(clock.frameAt(zero + 30 * ns), lastFrame)
+    }
 }

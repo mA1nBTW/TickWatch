@@ -88,6 +88,15 @@ data class TickConfig(
     val stopwatchZeroNs: Long? = null,
     /** Stopwatch reading at its last start/resume: beats before it were already played. */
     val stopwatchFromNs: Long = 0L,
+    /**
+     * elapsedRealtime (ns) of the start of a running countdown timer, or null. While set,
+     * the accelerating timer beats play (they take precedence over the stopwatch), and
+     * from zero on the bell rings.
+     */
+    val timerZeroNs: Long? = null,
+    val timerDurationNs: Long = 0L,
+    /** Timer reading at its last start/resume: beats before it were already played. */
+    val timerFromNs: Long = 0L,
 ) {
     /** Quadratic curve: the slider feels even to the ear. */
     val gain: Float get() = (volume / 100f).let { it * it }
@@ -97,6 +106,9 @@ data class TickConfig(
      * stay audible even at volume 0 (the stopwatch was started on purpose).
      */
     val markGain: Float get() = (volume / 100f * 0.8f).coerceIn(0.3f, 0.8f)
+
+    /** The timer bell must wake you up: never quieter than half volume. */
+    val ringGain: Float get() = (volume / 100f).coerceIn(0.5f, 0.9f)
 }
 
 /** SharedPreferences wrapper. All instances share one file. */
@@ -143,6 +155,16 @@ class TickSettings(context: Context) {
         }
         set(v) = prefs.edit().putInt(KEY_AFTER_SCREEN, v).remove(KEY_SCREEN_OFF_LEGACY).apply()
 
+    /** Battery protection: normal ticking pauses below this charge, %; 0 = off. */
+    var batteryGuardPct: Int
+        get() = prefs.getInt(KEY_GUARD_PCT, DEFAULT_GUARD_PCT).let { if (it in GUARD_STEPS) it else DEFAULT_GUARD_PCT }
+        set(v) = prefs.edit().putInt(KEY_GUARD_PCT, v).apply()
+
+    /** Battery protection also pauses ticking while the system battery saver is on. */
+    var batteryGuardSaver: Boolean
+        get() = prefs.getBoolean(KEY_GUARD_SAVER, true)
+        set(v) = prefs.edit().putBoolean(KEY_GUARD_SAVER, v).apply()
+
     fun config(): TickConfig = TickConfig(rhythm, sound, volume, offsetMs, syncToSeconds)
 
     companion object {
@@ -154,6 +176,11 @@ class TickSettings(context: Context) {
         const val KEY_OFFSET = "offset_ms"
         const val KEY_SYNC = "sync_seconds"
         const val KEY_AFTER_SCREEN = "after_screen_off_s"
+        const val KEY_GUARD_PCT = "battery_guard_pct"
+        const val KEY_GUARD_SAVER = "battery_guard_saver"
+        /** Battery protection thresholds offered in the app; 0 = off. */
+        val GUARD_STEPS = listOf(0, 10, 15, 20, 30)
+        const val DEFAULT_GUARD_PCT = 15
         /** 1.1.4 had an on/off switch "tick with screen off"; read once for migration. */
         const val KEY_SCREEN_OFF_LEGACY = "tick_screen_off"
         const val ALWAYS = -1

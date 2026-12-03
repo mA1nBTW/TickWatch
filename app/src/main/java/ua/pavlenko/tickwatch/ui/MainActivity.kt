@@ -159,6 +159,8 @@ private fun SettingsScreen(
     var config by remember { mutableStateOf(settings.config()) }
     var showLog by remember { mutableStateOf(false) }
     var afterScreen by remember { mutableStateOf(settings.afterScreenOffS) }
+    var guardPct by remember { mutableStateOf(settings.batteryGuardPct) }
+    var guardSaver by remember { mutableStateOf(settings.batteryGuardSaver) }
 
     // Optimistic switch value while the service is starting/stopping
     var pendingOn by remember { mutableStateOf<Boolean?>(null) }
@@ -168,7 +170,8 @@ private fun SettingsScreen(
 
     // If ticking is already audible, changes are heard live; otherwise play a short preview
     fun preview(c: TickConfig) {
-        val audible = state.reason == TickReason.PLAYING || state.reason == TickReason.STOPWATCH
+        val audible = state.reason == TickReason.PLAYING || state.reason == TickReason.STOPWATCH ||
+            state.reason == TickReason.TIMER || state.reason == TickReason.TIMER_RINGING
         if (!(state.serviceRunning && audible)) TickPreview.play(context, c)
     }
 
@@ -176,7 +179,8 @@ private fun SettingsScreen(
         !isOn -> stringResource(R.string.status_tap_to_enable)
         !state.serviceRunning -> stringResource(R.string.status_starting)
         state.reason == TickReason.PLAYING || state.reason == TickReason.SCREEN_OFF ||
-            state.reason == TickReason.STOPWATCH ->
+            state.reason == TickReason.STOPWATCH || state.reason == TickReason.TIMER ||
+            state.reason == TickReason.TIMER_RINGING ->
             stringResource(R.string.status_ticking, stringResource(config.rhythm.title), stringResource(config.sound.title))
         else -> stringResource(state.reason.text)
     }
@@ -213,6 +217,16 @@ private fun SettingsScreen(
                     label = { Text(stringResource(R.string.stopwatch_title)) },
                     secondaryLabel = { Text(stringResource(R.string.stopwatch_chip_sub), maxLines = 2) },
                     icon = { Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                )
+            }
+            item {
+                Chip(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { context.startActivity(Intent(context, TimerActivity::class.java)) },
+                    label = { Text(stringResource(R.string.timer_title)) },
+                    secondaryLabel = { Text(stringResource(R.string.timer_chip_sub), maxLines = 2) },
+                    icon = { Icon(painterResource(R.drawable.ic_timer), contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }
@@ -306,6 +320,38 @@ private fun SettingsScreen(
                 )
             }
             item { Hint(stringResource(R.string.after_screen_hint)) }
+
+            item { ListHeader { Text(stringResource(R.string.guard_header, guardLabel(guardPct))) } }
+            item {
+                InlineSlider(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = TickSettings.GUARD_STEPS.indexOf(guardPct).coerceAtLeast(0).toFloat(),
+                    onValueChange = { v ->
+                        val pct = TickSettings.GUARD_STEPS[v.roundToInt().coerceIn(0, TickSettings.GUARD_STEPS.lastIndex)]
+                        settings.batteryGuardPct = pct
+                        guardPct = pct
+                    },
+                    steps = TickSettings.GUARD_STEPS.size - 2,
+                    valueRange = 0f..TickSettings.GUARD_STEPS.lastIndex.toFloat(),
+                    segmented = true,
+                    decreaseIcon = { Icon(InlineSliderDefaults.Decrease, contentDescription = stringResource(R.string.cd_lower)) },
+                    increaseIcon = { Icon(InlineSliderDefaults.Increase, contentDescription = stringResource(R.string.cd_higher)) },
+                )
+            }
+            item {
+                ToggleChip(
+                    modifier = Modifier.fillMaxWidth(),
+                    checked = guardSaver,
+                    onCheckedChange = { v ->
+                        settings.batteryGuardSaver = v
+                        guardSaver = v
+                    },
+                    label = { Text(stringResource(R.string.guard_saver_title)) },
+                    secondaryLabel = { Text(stringResource(R.string.guard_saver_sub), maxLines = 2) },
+                    toggleControl = { Switch(checked = guardSaver) },
+                )
+            }
+            item { Hint(stringResource(R.string.guard_hint)) }
 
             // The offset only matters when beats are aligned with the second hand
             if (config.syncToSeconds) {
@@ -402,6 +448,10 @@ private fun afterScreenToPosition(secs: Int): Int =
 
 private fun afterScreenFromPosition(pos: Int): Int =
     if (pos >= AFTER_SCREEN_POSITIONS - 1) TickSettings.ALWAYS else pos.coerceAtLeast(0) * TickSettings.AFTER_SCREEN_STEP_S
+
+@Composable
+private fun guardLabel(pct: Int): String =
+    if (pct <= 0) stringResource(R.string.guard_off) else stringResource(R.string.guard_pct, pct)
 
 @Composable
 private fun afterScreenLabel(secs: Int): String = when (secs) {

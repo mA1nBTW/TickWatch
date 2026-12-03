@@ -56,6 +56,13 @@
             android:launchMode="singleTop"
             android:taskAffinity="" />
 
+        <!-- Full-screen countdown timer (opened from the app, its tile and the notification) -->
+        <activity
+            android:name=".ui.TimerActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="" />
+
         <!-- Invisible activity behind the tile buttons (exported: launched by the tile system) -->
         <activity
             android:name=".ui.ToggleActivity"
@@ -82,6 +89,20 @@
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@drawable/tile_preview" />
+        </service>
+
+        <service
+            android:name=".tile.TimerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_timer"
+            android:label="@string/timer_tile_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/timer_tile_preview" />
         </service>
     </application>
 </manifest>

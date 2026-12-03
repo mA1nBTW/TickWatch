@@ -100,6 +100,35 @@
     <string name="cd_shorter">Короче</string>
     <string name="cd_longer">Дольше</string>
 
+    <!-- Timer and battery protection -->
+    <string name="reason_timer">Идёт таймер</string>
+    <string name="reason_timer_ringing">Таймер: время вышло</string>
+    <string name="reason_battery">Пауза: мало заряда</string>
+    <string name="timer_title">Таймер</string>
+    <string name="timer_tile_label">Таймер · Тиканье</string>
+    <string name="timer_done">Время!</string>
+    <string name="timer_stop">Стоп</string>
+    <string name="timer_start">Старт</string>
+    <string name="timer_pause">Пауза</string>
+    <string name="timer_resume">Продолжить</string>
+    <string name="timer_reset">Сброс</string>
+    <string name="timer_minus">На минуту меньше</string>
+    <string name="timer_plus">На минуту больше</string>
+    <string name="timer_paused_left">Пауза · осталось %1$s</string>
+    <string name="timer_chip_sub">Тикает всё быстрее до нуля</string>
+    <string name="timer_cd_minutes">Минуты</string>
+    <string name="timer_cd_seconds">Секунды</string>
+    <string name="timer_tempo">%1$s уд/с</string>
+    <string name="timer_hint_paused">На паузе</string>
+    <string name="guard_header">Защита батареи: %1$s</string>
+    <string name="guard_off">выкл</string>
+    <string name="guard_pct">ниже %1$d%%</string>
+    <string name="guard_saver_title">В энергосбережении</string>
+    <string name="guard_saver_sub">Не тикать, пока оно включено</string>
+    <string name="guard_hint" formatted="false">Ниже этого заряда тиканье замолкает и возвращается на +5% или на зарядке. Таймер и секундомер продолжают работать.</string>
+    <string name="cd_lower">Ниже</string>
+    <string name="cd_higher">Выше</string>
+
     <string name="tile_on">ВКЛ</string>
     <string name="tile_off">ВЫКЛ</string>
     <string name="tile_settings">Настройки</string>

@@ -100,6 +100,35 @@
     <string name="cd_shorter">Коротше</string>
     <string name="cd_longer">Довше</string>
 
+    <!-- Timer and battery protection -->
+    <string name="reason_timer">Іде таймер</string>
+    <string name="reason_timer_ringing">Таймер: час вийшов</string>
+    <string name="reason_battery">Пауза: мало заряду</string>
+    <string name="timer_title">Таймер</string>
+    <string name="timer_tile_label">Таймер · Цокання</string>
+    <string name="timer_done">Час!</string>
+    <string name="timer_stop">Стоп</string>
+    <string name="timer_start">Старт</string>
+    <string name="timer_pause">Пауза</string>
+    <string name="timer_resume">Продовжити</string>
+    <string name="timer_reset">Скинути</string>
+    <string name="timer_minus">На хвилину менше</string>
+    <string name="timer_plus">На хвилину більше</string>
+    <string name="timer_paused_left">Пауза · лишилося %1$s</string>
+    <string name="timer_chip_sub">Цокає все швидше до нуля</string>
+    <string name="timer_cd_minutes">Хвилини</string>
+    <string name="timer_cd_seconds">Секунди</string>
+    <string name="timer_tempo">%1$s уд/с</string>
+    <string name="timer_hint_paused">На паузі</string>
+    <string name="guard_header">Захист батареї: %1$s</string>
+    <string name="guard_off">вимк</string>
+    <string name="guard_pct">нижче %1$d%%</string>
+    <string name="guard_saver_title">В енергозбереженні</string>
+    <string name="guard_saver_sub">Не цокати, поки воно ввімкнене</string>
+    <string name="guard_hint" formatted="false">Нижче цього заряду цокання замовкає й повертається на +5% або на зарядці. Таймер і секундомір працюють далі.</string>
+    <string name="cd_lower">Нижче</string>
+    <string name="cd_higher">Вище</string>
+
     <string name="tile_on">УВІМК</string>
     <string name="tile_off">ВИМК</string>
     <string name="tile_settings">Налаштування</string>

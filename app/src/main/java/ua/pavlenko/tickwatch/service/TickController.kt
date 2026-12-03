@@ -7,8 +7,10 @@ import android.util.Log
 import ua.pavlenko.tickwatch.data.StopwatchState
 import ua.pavlenko.tickwatch.data.StopwatchStore
 import ua.pavlenko.tickwatch.data.TickSettings
+import ua.pavlenko.tickwatch.data.TimerState
+import ua.pavlenko.tickwatch.data.TimerStore
 
-/** Single entry point for ticking and the stopwatch, used by the app and the tile. */
+/** Single entry point for ticking, the stopwatch and the timer, used by the app and the tiles. */
 object TickController {
     private const val TAG = "TickController"
     private const val START_GRACE_MS = 3_000L
@@ -26,8 +28,8 @@ object TickController {
     /**
      * The "enabled" flag is persisted, but the service does not start after a reboot
      * (no autostart by design). So the tile and the app never show ON while the watch is
-     * silent, the flag is brought in line with reality. A stopwatch that cannot be running
-     * any more (the watch restarted) is reset.
+     * silent, the flag is brought in line with reality. A stopwatch or timer that cannot be
+     * running any more (the watch restarted) is reset.
      */
     fun syncState(context: Context) {
         val s = TickSettings(context)
@@ -36,6 +38,8 @@ object TickController {
         val store = StopwatchStore(context)
         val sw = store.state()
         if (sw.running && !running) store.reset()
+        val timers = TimerStore(context)
+        if (timers.state().running && !running) timers.stop()
     }
 
     /** @return true if the resulting state matches the requested one. */
@@ -73,6 +77,34 @@ object TickController {
     }
 
     fun stopwatchReset(context: Context): StopwatchState = StopwatchStore(context).reset()
+
+    /**
+     * The timer's main button: start or resume; pause while counting down; stop while
+     * ringing. Must be called from the foreground (an activity).
+     */
+    fun timerMain(context: Context): TimerState {
+        val store = TimerStore(context)
+        val s = store.state()
+        return when (s.stage(SystemClock.elapsedRealtimeNanos())) {
+            TimerState.Stage.RUNNING -> store.pause()
+            TimerState.Stage.RINGING, TimerState.Stage.EXPIRED -> store.stop()
+            TimerState.Stage.IDLE, TimerState.Stage.PAUSED -> {
+                val started = store.start()
+                if (!startService(context)) TickLog.add("timer: cannot start the service")
+                started
+            }
+        }
+    }
+
+    fun timerStop(context: Context): TimerState = TimerStore(context).stop()
+
+    /** Change the duration of an idle timer by [deltaNs] (the tile's -1 / +1 min buttons). */
+    fun timerAdjust(context: Context, deltaNs: Long): TimerState {
+        val store = TimerStore(context)
+        return store.setDuration(store.state().durationNs + deltaNs)
+    }
+
+    fun timerSetDuration(context: Context, ns: Long): TimerState = TimerStore(context).setDuration(ns)
 
     private fun startService(context: Context): Boolean {
         lastStartRequestAt = SystemClock.elapsedRealtime()

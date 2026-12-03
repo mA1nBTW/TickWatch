@@ -4,6 +4,7 @@
  * Inspired by a minute repeater: a small steel hammer striking a gong.
  *   mark_quarter.wav - every 15 s: a light "ding-dong" (high strike, then a lower one).
  *   mark_minute.wav  - every minute: one deeper, longer gong strike (plus a vibration).
+ *   mark_ring.wav    - countdown timer at zero, repeated until stopped: a bright "ding-ding".
  *
  * A gong/bell has inharmonic partials, which is what makes it sound like metal rather
  * than an electronic beep. Each partial is two slightly detuned sines (the slow "beating"
@@ -93,6 +94,18 @@ function minute() {
   return finish(strike(1046, gong, 1.6, rnd, 0.35), 0.9);
 }
 
+function ring() {
+  const rnd = makeRng(99);
+  const bell = [[1.0, 1.0, 0.30], [2.0, 0.45, 0.18], [2.76, 0.30, 0.12], [5.4, 0.12, 0.05]];
+  const a = strike(1568, bell, 0.85, rnd, 0.35);
+  const b = strike(1568, bell, 0.85, rnd, 0.35);
+  const gap = Math.round(SR * 0.16);
+  const out = new Float64Array(gap + b.length);
+  for (let i = 0; i < a.length; i++) out[i] += a[i];
+  for (let i = 0; i < b.length; i++) out[gap + i] += b[i];
+  return finish(out, 0.9);
+}
+
 /** 16-bit mono PCM WAV. */
 function wav(x) {
   const buf = new Uint8Array(44 + x.length * 2);
@@ -109,7 +122,7 @@ function wav(x) {
   return buf;
 }
 
-const MARKS = { mark_quarter: quarter, mark_minute: minute };
+const MARKS = { mark_quarter: quarter, mark_minute: minute, mark_ring: ring };
 
 if (typeof module !== 'undefined' && require.main === module) {
   const fs = require('fs');

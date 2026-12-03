@@ -107,6 +107,35 @@
     <string name="cd_shorter">Shorter</string>
     <string name="cd_longer">Longer</string>
 
+    <!-- Timer and battery protection -->
+    <string name="reason_timer">Timer running</string>
+    <string name="reason_timer_ringing">Timer: time\'s up</string>
+    <string name="reason_battery">Paused: low battery</string>
+    <string name="timer_title">Timer</string>
+    <string name="timer_tile_label">TickWatch timer</string>
+    <string name="timer_done">Time\'s up!</string>
+    <string name="timer_stop">Stop</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_minus">1 minute less</string>
+    <string name="timer_plus">1 minute more</string>
+    <string name="timer_paused_left">Paused · %1$s left</string>
+    <string name="timer_chip_sub">Ticks faster and faster until zero</string>
+    <string name="timer_cd_minutes">Minutes</string>
+    <string name="timer_cd_seconds">Seconds</string>
+    <string name="timer_tempo">%1$s beats/s</string>
+    <string name="timer_hint_paused">Paused</string>
+    <string name="guard_header">Battery protection: %1$s</string>
+    <string name="guard_off">off</string>
+    <string name="guard_pct">below %1$d%%</string>
+    <string name="guard_saver_title">In battery saver</string>
+    <string name="guard_saver_sub">Pause ticking while it is on</string>
+    <string name="guard_hint" formatted="false">Ticking pauses below this charge and comes back at +5% or on the charger. The timer and stopwatch keep running.</string>
+    <string name="cd_lower">Lower</string>
+    <string name="cd_higher">Higher</string>
+
     <!-- Tile -->
     <string name="tile_on">ON</string>
     <string name="tile_off">OFF</string>

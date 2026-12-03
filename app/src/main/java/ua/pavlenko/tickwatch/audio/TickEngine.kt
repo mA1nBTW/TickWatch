@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import ua.pavlenko.tickwatch.R
 import ua.pavlenko.tickwatch.data.TickConfig
+import ua.pavlenko.tickwatch.data.TimerState
 import java.util.Arrays
 import kotlin.math.abs
 
@@ -27,6 +28,9 @@ import kotlin.math.abs
  * with AudioTimestamp. The beat grid is placed on that axis by its origin: the Unix epoch
  * for normal ticking (beats on the second hand), or the stopwatch start. BeatScheduler
  * glides onto any correction, so the rhythm never jumps.
+ *
+ * Countdown timer: its own accelerating grid ([TimerGrid]) from the moment of start; at
+ * zero the bell rings every [RING_PERIOD_NS] until the timer is stopped.
  *
  * Loudness: every session fades in; [fadeOut] fades the ticks out (end of the "keep
  * ticking after the screen goes off" period). Stopwatch signals are never faded.
@@ -61,6 +65,9 @@ class TickEngine(context: Context) {
      * as SystemClock.uptimeMillis(), so a vibration can be posted exactly at that moment.
      */
     @Volatile var onMinuteMark: ((Long) -> Unit)? = null
+
+    /** Like [onMinuteMark], for every ring of the timer bell. */
+    @Volatile var onTimerRing: ((Long) -> Unit)? = null
 
     val isRunning: Boolean
         @Synchronized get() = session != null
@@ -174,11 +181,31 @@ class TickEngine(context: Context) {
         var samples = SoundBank.load(appContext, cfg.sound)
         val quarterSound = SoundBank.get(appContext, R.raw.mark_quarter)
         val minuteSound = SoundBank.get(appContext, R.raw.mark_minute)
+        val ringSound = SoundBank.get(appContext, R.raw.mark_ring)
         var gain = cfg.gain
         var markGain = cfg.markGain
+        var ringGain = cfg.ringGain
         var stopwatchZero = cfg.stopwatchZeroNs
-        scheduler.configure(cfg.rhythm.beatsPerSecond, cfg.offsetMs, cfg.syncToSeconds || stopwatchZero != null)
-        if (stopwatchZero != null) restartForStopwatch(scheduler, cfg)
+        var timerZero = cfg.timerZeroNs
+        var timerGrid: TimerGrid? = null
+        /** Index of the next bell ring after zero. */
+        var ringNext = 0L
+
+        fun startTimerGrid(c: TickConfig) {
+            val g = TimerGrid(c.timerDurationNs)
+            timerGrid = g
+            scheduler.useGrid(g, c.offsetMs)
+            // The due beat plays at once (start), never one heard before a pause
+            scheduler.restart(STOPWATCH_GAP_FRAMES, STOPWATCH_LATE_FRAMES, g.firstAtOrAfter(c.timerFromNs))
+            ringNext = 0L
+        }
+
+        if (timerZero != null) {
+            startTimerGrid(cfg)
+        } else {
+            scheduler.configure(cfg.rhythm.beatsPerSecond, cfg.offsetMs, cfg.syncToSeconds || stopwatchZero != null)
+            if (stopwatchZero != null) restartForStopwatch(scheduler, cfg)
+        }
 
         var written = 0L
         var clockState = CLOCK_ESTIMATE
@@ -202,12 +229,16 @@ class TickEngine(context: Context) {
 
         val sink = BeatSink { k, offset ->
             val frame = written + offset
-            val smp = samples.forBeat(k)
+            val tg = if (timerZero != null) timerGrid else null
+            // The timer's last beat is zero itself: the bell sounds there instead of a tick
+            val smp = if (tg != null && k >= tg.lastBeat) null else samples.forBeat(k)
             if (smp != null) {
                 val g = BeatVariation.beatGain(k, cfg.rhythm.beatsPerSecond) * gain * envAt(frame)
                 if (g > 0.001f) voices.add(Voice(smp, -offset, g))
             }
-            if (stopwatchZero != null) {
+            if (tg != null) {
+                if (k == 0L) voices.add(Voice(quarterSound, -offset, markGain))
+            } else if (stopwatchZero != null) {
                 when (StopwatchMarks.at(k, cfg.rhythm.beatsPerSecond)) {
                     StopwatchMark.START, StopwatchMark.QUARTER ->
                         voices.add(Voice(quarterSound, -offset, markGain))
@@ -230,24 +261,36 @@ class TickEngine(context: Context) {
             // 1. Pick up settings changes on the fly
             val c = config
             if (c != null && c !== cfg) {
-                val wasSync = cfg.syncToSeconds || cfg.stopwatchZeroNs != null
-                val nowSync = c.syncToSeconds || c.stopwatchZeroNs != null
-                if (c.rhythm != cfg.rhythm || c.offsetMs != cfg.offsetMs || nowSync != wasSync) {
-                    scheduler.configure(c.rhythm.beatsPerSecond, c.offsetMs, nowSync)
-                }
-                if (c.stopwatchZeroNs != cfg.stopwatchZeroNs) {
-                    // Stopwatch started / resumed: first beat at once, then exactly on its grid.
-                    // Stopwatch reset: back to the second hand with the normal spacing rules.
-                    if (c.stopwatchZeroNs != null) {
-                        restartForStopwatch(scheduler, c)
-                    } else {
-                        scheduler.reset()
+                if (c.timerZeroNs != null) {
+                    // Timer (takes precedence): a new start/resume/duration starts its grid anew
+                    if (c.timerZeroNs != cfg.timerZeroNs || c.timerDurationNs != cfg.timerDurationNs) {
+                        startTimerGrid(c)
+                    } else if (c.offsetMs != cfg.offsetMs) {
+                        timerGrid?.let { scheduler.useGrid(it, c.offsetMs) }
+                    }
+                } else {
+                    val leftTimer = cfg.timerZeroNs != null
+                    val wasSync = cfg.syncToSeconds || cfg.stopwatchZeroNs != null
+                    val nowSync = c.syncToSeconds || c.stopwatchZeroNs != null
+                    if (leftTimer || c.rhythm != cfg.rhythm || c.offsetMs != cfg.offsetMs || nowSync != wasSync) {
+                        scheduler.configure(c.rhythm.beatsPerSecond, c.offsetMs, nowSync)
+                    }
+                    if (c.stopwatchZeroNs != cfg.stopwatchZeroNs || leftTimer) {
+                        // Stopwatch started / resumed: first beat at once, then exactly on its grid.
+                        // Stopwatch reset: back to the second hand with the normal spacing rules.
+                        if (c.stopwatchZeroNs != null) {
+                            restartForStopwatch(scheduler, c)
+                        } else if (!leftTimer) {
+                            scheduler.reset()
+                        }
                     }
                 }
                 if (c.sound != cfg.sound) samples = SoundBank.load(appContext, c.sound)
                 gain = c.gain
                 markGain = c.markGain
+                ringGain = c.ringGain
                 stopwatchZero = c.stopwatchZeroNs
+                timerZero = c.timerZeroNs
                 cfg = c
             }
 
@@ -262,7 +305,7 @@ class TickEngine(context: Context) {
             }
 
             // 3. Mapping "audio frame -> monotonic time" (only needed for synced beats)
-            val synced = cfg.syncToSeconds || stopwatchZero != null
+            val synced = cfg.syncToSeconds || stopwatchZero != null || timerZero != null
             val now = System.nanoTime()
             if (synced && now - lastTimestampTry > CLOCK_REFRESH_NS) {
                 lastTimestampTry = now
@@ -291,14 +334,36 @@ class TickEngine(context: Context) {
                     }
                 }
             }
-            // Beat 0 on the monotonic axis: the Unix epoch, or the stopwatch start
+            // Beat 0 on the monotonic axis: the timer start, the stopwatch start, or the Unix epoch
+            val tmZero = timerZero
             val swZero = stopwatchZero
-            scheduler.setOrigin(if (swZero != null) swZero - elapsedMinusMono else -wallMinusMono)
+            scheduler.setOrigin(
+                when {
+                    tmZero != null -> tmZero - elapsedMinusMono
+                    swZero != null -> swZero - elapsedMinusMono
+                    else -> -wallMinusMono
+                }
+            )
 
             // 4. Schedule the beats that fall into this block
             Arrays.fill(mix, 0f)
             if (session.active) {
                 scheduler.collect(clock, written, written + chunk, sink)
+            }
+            // The timer bell: from zero on, every RING_PERIOD_NS until the timer is stopped
+            val tg = timerGrid
+            if (session.active && tmZero != null && tg != null) {
+                val zeroMono = tmZero - elapsedMinusMono + tg.durationNs + cfg.offsetMs * 1_000_000L
+                while (ringNext < MAX_RINGS) {
+                    val f = clock.frameAt(zeroMono + ringNext * RING_PERIOD_NS)
+                    if (f >= written + chunk) break
+                    if (f >= written - RING_LATE_FRAMES) { // rings long past (restart while ringing) are skipped
+                        val at = maxOf(f, written)
+                        voices.add(Voice(ringSound, -(at - written).toInt(), ringGain))
+                        onTimerRing?.invoke(clock.wallAt(at))
+                    }
+                    ringNext++
+                }
             }
 
             // 5. Mix active voices. pos < 0 - the voice starts inside the block after -pos frames.
@@ -369,6 +434,11 @@ class TickEngine(context: Context) {
         /** Stopwatch start: the first beat may come 400 ms late and 50 ms after a previous tick. */
         private const val STOPWATCH_GAP_FRAMES = SoundBank.SAMPLE_RATE * 50L / 1000
         private const val STOPWATCH_LATE_FRAMES = SoundBank.SAMPLE_RATE * 400L / 1000
+
+        /** The timer bell repeats this often; stops by itself after the ring limit. */
+        const val RING_PERIOD_NS = 2_000_000_000L
+        private const val MAX_RINGS = TimerState.RING_LIMIT_NS / RING_PERIOD_NS
+        private const val RING_LATE_FRAMES = SoundBank.SAMPLE_RATE * 1L
 
         /** Ticks fade in over this time whenever the sound starts. */
         const val FADE_IN_MS = 600L
